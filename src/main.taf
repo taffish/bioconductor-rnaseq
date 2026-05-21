@@ -1,0 +1,2 @@
+<taf-app:container:ghcr.io/taffish/bioconductor-rnaseq:3.23-r1>
+Rscript ::*ARGV*::
