@@ -84,7 +84,9 @@ write_matrix_tsv(txi$counts, file.path(outdir, "counts.tsv"), row_name = opt$gen
 write_matrix_tsv(txi$abundance, file.path(outdir, "abundance.tsv"), row_name = opt$gene_column)
 write_matrix_tsv(txi$length, file.path(outdir, "length.tsv"), row_name = opt$gene_column)
 saveRDS(txi, file.path(outdir, "tximport.rds"))
-write_tsv(samples, file.path(outdir, "samples.resolved.tsv"))
+resolved_samples <- samples
+resolved_samples[[opt$file_column]] <- unname(files)
+write_tsv(resolved_samples, file.path(outdir, "samples.resolved.tsv"))
 
 write_versions(outdir, "tximport")
 write_manifest(

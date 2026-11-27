@@ -1,0 +1,42 @@
+<shell>
+# Expose verified storage only; the user still selects each annotation member.
+taf_rnaseq_mount() {
+    taf_rna_backend="$1"
+    case "${TAFFISH_RNASEQ_DB_AUTO_MOUNT:-1}" in
+        0) printf -- '--env=TAFFISH_ENV=TAFFISH'; return ;;
+        1) ;;
+        *) printf >&2 'taf-bioconductor-rnaseq: DB_AUTO_MOUNT must be 0 or 1\n'
+           printf -- '--taf-bioconductor-rnaseq-invalid-resource'; return ;;
+    esac
+    taf_rna_root="${TAFFISH_RNASEQ_DB_PATH:-}"
+    if test "${TAFFISH_RNASEQ_DB_PATH+x}" != x; then
+        for taf_rna_path in "${HOME}/.local/share/taffish/databases/bioconductor-rnaseq/3.24" /usr/local/share/taffish/databases/bioconductor-rnaseq/3.24 /opt/taffish/databases/bioconductor-rnaseq/3.24; do
+            if test -e "$taf_rna_path" || test -L "$taf_rna_path"; then taf_rna_root="$taf_rna_path"; break; fi
+        done
+        if test -z "$taf_rna_root"; then printf -- '--env=TAFFISH_ENV=TAFFISH'; return; fi
+    fi
+    taf_rna_ok=1
+    if ! test -d "$taf_rna_root"; then taf_rna_ok=0; else
+        taf_rna_root="$(CDPATH= cd "$taf_rna_root" && pwd -P)"
+        case "$taf_rna_root" in *:*|*,*) taf_rna_ok=0 ;; esac
+        # The frozen module is also copied into the image for the installer.
+        # Isolated mode prevents user site/PYTHONPATH from changing validation.
+        if ! command -v python3 >/dev/null 2>&1; then
+            printf >&2 'taf-bioconductor-rnaseq: automatic resource validation requires host Python 3; disable discovery and verify inside the container before a manual bind.\n'
+            taf_rna_ok=0
+        elif ! python3 -I -B "::*LOADDIR*::/resource_validation.py" "$taf_rna_root"; then
+            taf_rna_ok=0
+        fi
+    fi
+    if test "$taf_rna_ok" != 1; then
+        printf >&2 'taf-bioconductor-rnaseq: invalid/unprepared DB root: %s; verify with rnaseq-resources --verify, choose DB_PATH, or set TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 for setup/manual paths.\n' "$taf_rna_root"
+        printf -- '--taf-bioconductor-rnaseq-invalid-resource'; return
+    fi
+    if test "$taf_rna_backend" = apptainer; then
+        printf -- '--bind=%s:/rnaseq-resources:ro' "$taf_rna_root"
+    else
+        printf -- '--volume=%s:/rnaseq-resources:ro' "$taf_rna_root"
+    fi
+}
+<taf-app:container:ghcr.io/taffish/bioconductor-rnaseq:3.24-r1$@[docker/podman: "$(taf_rnaseq_mount docker)"][apptainer: "$(taf_rnaseq_mount apptainer)"]>
+Rscript ::*ARGV*::

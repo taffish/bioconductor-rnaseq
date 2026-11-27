@@ -1,88 +1,67 @@
-taf-bioconductor-rnaseq 3.23-r1
+taf-bioconductor-rnaseq 3.24-r1
 
-TAFFISH-maintained R/Bioconductor 3.23 RNA-seq statistics runtime. It
-provides Rscript plus stable helper CLIs for downstream RNA-seq flows.
+Purpose:
+  Run R/Bioconductor RNA-seq statistics and explicit offline annotation.
+  The default command is Rscript; helpers also run in command mode.
 
 Usage:
-  taf-bioconductor-rnaseq [-h | --help]
-  taf-bioconductor-rnaseq [-v | --version]
-  taf-bioconductor-rnaseq -- [RSCRIPT_ARGS...]
-  taf-bioconductor-rnaseq COMMAND [ARGS...]
-  taf-bioconductor-rnaseq --compile [ARGS...]
-
-Wrapper options:
-  -h, --help       Show this TAFFISH app help
-  -v, --version    Show TAFFISH package version
-  --compile        Print generated shell code instead of running it
-  --               Stop wrapper option parsing and pass following args to
-                   the default Rscript command
-
-Default upstream command:
-  taf-bioconductor-rnaseq -- --version
-  taf-bioconductor-rnaseq -- -e 'cat(R.version.string, "\n")'
-  taf-bioconductor-rnaseq -- analysis.R
-
-Command mode:
   taf-bioconductor-rnaseq Rscript analysis.R
+  taf-bioconductor-rnaseq -- --help
   taf-bioconductor-rnaseq rnaseq-runtime-info
+
+Common tasks:
+  taf-bioconductor-rnaseq rnaseq-deseq2 --counts counts.tsv \
+    --metadata samples.tsv --design '"~ condition"' \
+    --contrast condition:treated:control --outdir deseq2
+  taf-bioconductor-rnaseq rnaseq-tximport --samples quant_samples.tsv \
+    --tx2gene tx2gene.tsv --type salmon --outdir tximport
+  taf-bioconductor-rnaseq rnaseq-pca --matrix vst_matrix.tsv \
+    --metadata samples.tsv --group-column condition --outdir pca
+  taf-bioconductor-rnaseq rnaseq-tximeta --samples quant_samples.tsv \
+    --resource reference-v1 --gene-level --outdir annotated
+
+Required inputs:
+  DESeq2/PCA: matrix columns are sample names; metadata has a sample column.
+  tximport: sample/file table plus tx_id/gene_id mapping.
+  tximeta: Salmon quant.sf with aux_info/meta_info.json and a prepared
+  annotation member matching the Salmon index digest. Select it explicitly.
+
+Resources:
+  taf-bioconductor-rnaseq rnaseq-resources --help
+  TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 taf-bioconductor-rnaseq rnaseq-resources \
+    --db-root ./annotations --recipe reference.json --dry-run
+  Setup is explicit; add --archive-dir DIR for local files or --allow-network
+  for the fixed HTTPS source. No automatic download occurs during offline import.
+  TAFFISH_RNASEQ_DB_PATH selects a prepared host root, mounted read-only at
+  /rnaseq-resources. TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 disables discovery for setup
+  or manual binds. See README for personal/site installation and recipe fields.
+
+Key outputs:
+  DESeq2: results.tsv, normalized_counts.tsv, vst_matrix.tsv, PCA/MA PDFs.
+  tximport: counts.tsv, abundance.tsv, length.tsv, tximport.rds.
+  PCA: pca_scores.tsv, pca_variance.tsv, top_variable_matrix.tsv, pca_plot.pdf.
+  tximeta: tximeta.rds, assay TSVs, ranges.tsv, resource.json, sessionInfo.txt.
+
+Immediate notes:
+  Use a new --outdir. The first three helpers allow --force to overwrite their
+  own output names (not transactionally); unrelated files are not deleted.
+  rnaseq-tximeta never overwrites an existing output path.
+  A crash lock needs inspection; --force never removes install.active.
+  Keep quant.sf and its aux_info directory together. Missing/bad resources fail.
+  Offline annotation skips remote chromosome-length lookup; no FASTA is fetched.
+  For spaces or shell metacharacters, preserve quoting for the generated shell:
+    taf-bioconductor-rnaseq Rscript '"my analysis.R"'
+  Programs and inputs must be trusted; this is not a shell sandbox.
+
+More help:
   taf-bioconductor-rnaseq rnaseq-deseq2 --help
   taf-bioconductor-rnaseq rnaseq-tximport --help
   taf-bioconductor-rnaseq rnaseq-pca --help
+  taf-bioconductor-rnaseq rnaseq-tximeta --help
+  https://github.com/taffish/bioconductor-rnaseq
 
-Common workflows:
-  Run a custom R script:
-    taf-bioconductor-rnaseq Rscript analysis.R
-
-  Print runtime package versions:
-    taf-bioconductor-rnaseq rnaseq-runtime-info
-
-  DESeq2 from a gene count matrix:
-    taf-bioconductor-rnaseq rnaseq-deseq2 \
-      --counts counts.tsv \
-      --metadata samples.tsv \
-      --design '~ condition' \
-      --contrast condition:treated:control \
-      --outdir deseq2
-
-  tximport from Salmon/Kallisto/RSEM quantifications:
-    taf-bioconductor-rnaseq rnaseq-tximport \
-      --samples quant_samples.tsv \
-      --tx2gene tx2gene.tsv \
-      --type salmon \
-      --outdir tximport
-
-  PCA from an expression matrix:
-    taf-bioconductor-rnaseq rnaseq-pca \
-      --matrix vst_matrix.tsv \
-      --metadata samples.tsv \
-      --group-column condition \
-      --outdir pca
-
-Packaged commands:
-  R, Rscript, rnaseq-runtime-info, rnaseq-deseq2, rnaseq-tximport,
-  rnaseq-pca.
-
-Major R packages:
-  Bioconductor 3.23 with DESeq2, edgeR, limma, tximport, tximeta,
-  apeglm, sva, RUVSeq, ComplexHeatmap; CRAN packages include ashr,
-  ggplot2, pheatmap, matrixStats, readr, data.table, jsonlite,
-  rmarkdown, and optparse.
-
-Inputs and outputs:
-  Helper CLIs expect local TSV/CSV-style matrices and metadata. They write
-  outputs under an explicit outdir and refuse a non-empty outdir unless
-  --force is supplied. Each helper writes versions.tsv, run.manifest.json,
-  and sessionInfo.txt beside its analysis outputs.
-
-Platform:
-  Built from the official Bioconductor RELEASE_3_23 container. Native image
-  builds are linux/amd64 and linux/arm64 when the upstream base image supports
-  both platforms.
-
-Boundaries:
-  This is a runtime and helper CLI app, not a read aligner, quantifier, genome
-  index, reference-data bundle, or full workflow engine. It does not bundle
-  Salmon, Kallisto, RSEM, STAR, HISAT2, genome FASTA, GTF, tx2gene tables, or
-  annotation caches. tximeta metadata behavior may require user-provided local
-  metadata or cache state; normal runs should not install packages or download
-  core analysis dependencies at runtime.
+Wrapper options:
+  --help       Show this TAFFISH help.
+  --version    Show the TAFFISH package version.
+  --compile    Print the generated wrapper shell without running it.
+  --           End wrapper options; pass the rest to Rscript.

@@ -10,7 +10,7 @@ read_table_auto <- function(path) {
   if (!file.exists(path)) {
     stop("input file does not exist: ", path, call. = FALSE)
   }
-  data.table::fread(path, data.table = FALSE, check.names = FALSE)
+  data.table::fread(file = path, data.table = FALSE, check.names = FALSE)
 }
 
 normalize_options <- function(opt) {
@@ -101,7 +101,7 @@ runtime_versions <- function(extra_packages = character()) {
     "DESeq2", "edgeR", "limma", "tximport", "tximeta", "apeglm", "ashr",
     "sva", "RUVSeq", "ggplot2", "pheatmap", "ComplexHeatmap",
     "matrixStats", "readr", "data.table", "jsonlite", "rmarkdown",
-    "optparse", extra_packages
+    "optparse", "GenomeInfoDbData", extra_packages
   ))
   data.frame(
     component = c("R", "Bioconductor", pkgs),

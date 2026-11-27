@@ -1,0 +1,6 @@
+{
+  "artifact": "taf-bioconductor-rnaseq-v3.24-r1",
+  "schema": "taffish.build/v1",
+  "source_sha256": "e4e70812ecfe653fb70c50883dfb32f2034cde8e652f0804ed7f7c3c46eabf3c",
+  "wrapper_sha256": "666cb9f47d01eed85743a9bd123c39b907d1df3acc882f908a8a8a002406788c"
+}
