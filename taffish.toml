@@ -2,7 +2,7 @@
 name = "bioconductor-rnaseq"
 kind = "tool"
 version = "3.24"
-release = 2
+release = 3
 license = "Apache-2.0"
 main = "src/main.taf"
 
@@ -17,14 +17,14 @@ pipe = true
 command_mode = true
 
 [container]
-image = "ghcr.io/taffish/bioconductor-rnaseq:3.24-r2"
+image = "ghcr.io/taffish/bioconductor-rnaseq:3.24-r3"
 dockerfile = "docker/Dockerfile"
 build_platforms = "linux/amd64,linux/arm64"
 
 [meta]
 domain = "bio"
 categories = ["rna-seq", "bioconductor", "differential-expression", "transcriptomics", "statistics"]
-keywords = ["Bioconductor", "R", "Rscript", "RNA-seq", "DESeq2", "DEXSeq", "edgeR", "limma", "tximport", "tximeta", "apeglm", "ashr", "sva", "RUVSeq", "PCA", "ComplexHeatmap"]
+keywords = ["Bioconductor", "R", "Rscript", "RNA-seq", "DESeq2", "DEXSeq", "corto", "edgeR", "limma", "tximport", "tximeta", "apeglm", "ashr", "sva", "RUVSeq", "PCA", "ComplexHeatmap"]
 description = "A TAFFISH-maintained R/Bioconductor 3.24 RNA-seq statistics runtime with stable helper CLIs for downstream flows."
 
 [upstream]

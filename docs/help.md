@@ -1,11 +1,9 @@
-taf-bioconductor-rnaseq 3.24-r2
-  R/Bioconductor statistics and offline annotation. Rscript is the default.
+taf-bioconductor-rnaseq 3.24-r3
+  Rscript runs by default. Use Docker, Podman or Apptainer on Linux.
 
 Usage:
   taf-bioconductor-rnaseq Rscript analysis.R
-  taf-bioconductor-rnaseq -- --help
   taf-bioconductor-rnaseq rnaseq-runtime-info
-
 Common tasks:
   taf-bioconductor-rnaseq rnaseq-deseq2 --counts counts.tsv \
     --metadata samples.tsv --design '"~ condition"' \
@@ -16,21 +14,28 @@ Common tasks:
     --metadata samples.tsv --group-column condition --outdir pca
   taf-bioconductor-rnaseq rnaseq-tximeta --samples quant_samples.tsv \
     --resource reference-v1 --gene-level --outdir annotated
-  taf-bioconductor-rnaseq-v3.24-r2 rnaseq-dexseq --gtf parts.gtf \
-    --samples bam.tsv --contrast condition:B:A --gene G1 --outdir deu
+  taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --gtf parts.gtf \
+    --samples pair-samples.tsv --contrast condition:B:A --paired --outdir deu
+  taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --plot-from deu/dexseq.rds \
+    --gene G2 --outdir plot
+  taf-bioconductor-rnaseq-v3.24-r3 Rscript corto.R
 
 Required inputs:
   DESeq2/PCA: matrix columns are sample names. Metadata has a sample column.
   DEXSeq requires GTF exons with gene_id and transcript_id and a TSV with
   sample, condition and file columns (BAM paths relative to the TSV).
-  Use two groups with at least two independent samples each, unstranded
-  single-end BAMs and matching sequence names. B:A means B relative to A.
+  Use matching sequence names and two groups of at least two independent
+  samples each. B:A compares B to A. Default single-end, --strand unstranded.
+  Use --strand forward for the read or mate 1 strand, reverse for its opposite.
+  --paired counts each complete proper primary pair once. It skips orphans,
+  ambiguous pairs, same-strand and cross-sequence pairs. Check run.manifest.json.
+  Call corto::corto on your numeric matrix. Bundled example data are omitted.
+  pathview and GENIE3 are absent. Check rights before sharing data or plots.
   tximport: sample/file table plus tx_id/gene_id mapping.
   tximeta: keep Salmon quant.sf with aux_info/meta_info.json. Select a prepared
   member matching the index digest. Missing or invalid resources fail.
 
 Resources:
-  taf-bioconductor-rnaseq rnaseq-resources --help
   TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 taf-bioconductor-rnaseq rnaseq-resources \
     --db-root ./annotations --recipe reference.json --dry-run
   For setup use --archive-dir DIR or --allow-network (HTTPS) without --dry-run.
@@ -41,21 +46,21 @@ Resources:
   Back it up or omit --force. The flag never clears an install.active lock.
   Later failures leave earlier members installed. Use --verify with --db-root
   and check each ID. --verify takes precedence over --dry-run and recipes.
-
 Key outputs:
   DESeq2: results.tsv, normalized_counts.tsv, vst_matrix.tsv, PCA/MA PDFs.
   tximport: counts.tsv, abundance.tsv, length.tsv, tximport.rds.
   PCA: pca_scores.tsv, pca_variance.tsv, top_variable_matrix.tsv, pca_plot.pdf.
   DEXSeq: parts.tsv (1-based, closed), counts.tsv, results.tsv with log2fold
-  and BH padj, dexseq.rds and gene.pdf for the named gene.
+  and BH padj, dexseq.rds and, with --gene, gene.pdf. Use only trusted RDS.
+  Plot-only needs no BAM. It writes just gene.pdf. If a combined plot fails,
+  check for saved statistics and retry --plot-from under a new path.
   tximeta: tximeta.rds, assay TSVs, ranges.tsv, resource.json, sessionInfo.txt.
-
 Output checks:
   Use a new --outdir. DESeq2, PCA and tximport can overwrite their own files
   with --force in separate steps. Unrelated files remain. rnaseq-tximeta and
   rnaseq-dexseq refuse existing output paths. Check for partial files on error.
-  DEXSeq counts single-gene parts using Union, excluding reads that hit several
-  parts. Use a gene with at least two counted parts. Retry in a new directory.
+  DEXSeq Union skips units hitting multiple parts. Use an exact gene ID with
+  at least two counted parts. Omit --gene to run statistics alone.
   With a nonparametric dispersion fit, DEXSeq 1.60.0 warns of log2(x+1)
   but uses log10(x+1) for display. Use results.tsv for log2fold and padj,
   and counts.tsv for raw counts. Do not infer effects from plot distances.
@@ -67,24 +72,19 @@ Output checks:
   --counts-from-abundance dtuScaledTPM. The helper lacks needed controls.
 
 Rscript and quoting:
-  A bare first name selects a command. Use Rscript and trusted inputs. Preserve
-  inner shell quotes for spaces and metacharacters to prevent path splitting:
+  A bare first name selects a command. Keep inner quotes for ordinary spaces.
     taf-bioconductor-rnaseq Rscript '"my analysis.R"'
-  Even when quoted, ~+~, ~n~ and ~t~ can run the wrong script or alter -e code.
-  Long -e input (even across options) can lose code. Empty --encoding= or
-  --gui= can consume -e. The GUI case may run stdin. Verify output on exit 0.
-  Omit empty options. Use a script path free of the sequences or trusted stdin.
-  Leading --args or --interactive can select stdin. --file= can override -.
-  Choose one source. Limit stdin to finite input. See README for recovery.
-
-More help:
-  Append --help after the helper name.
-    taf-bioconductor-rnaseq rnaseq-dexseq --help
-  Use -- --help for Rscript help.
+  TAFFISH 0.13.0 joins shell text. With Rscript -e or default -e, even quoted
+  <- or ; can trigger bash <<EOF. The host can expand $x in d$x despite inner
+  single quotes, changing results on exit 0. Check --compile and actual output.
+  Use only trusted inputs. Prefer scripts. Use Rscript - with finite stdin on a
+  direct command. A heredoc takes over stdin. Choose one source.
+  Avoid ~+~, ~n~ and ~t~ in paths or -e code. R can run the wrong script
+  or alter code. Long -e input can lose code even across options. Omit empty
+  --encoding= or --gui= values. Both can consume -e. The GUI case, leading
+  --args or --interactive may run stdin. --file= can override -. See README.
+Help and wrapper options:
+  Append --help after a helper. Use -- --help for Rscript.
+  --help shows this text. --version reports the wrapper version.
+  --compile prints the generated shell. -- ends wrapper options only.
   https://github.com/taffish/bioconductor-rnaseq
-
-Wrapper options:
-  --help       Show this TAFFISH help.
-  --version    Show the TAFFISH package version.
-  --compile    Print the generated wrapper shell without running it.
-  --           End wrapper options. Command mode still applies.

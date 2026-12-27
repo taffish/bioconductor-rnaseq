@@ -3,5 +3,6 @@ suppressPackageStartupMessages({
 })
 
 versions <- runtime_versions(c("DEXSeq", "geneplotter", "GenomicFeatures",
-                               "GenomicAlignments", "Rsamtools", "txdbmaker"))
+                               "GenomicAlignments", "Rsamtools", "txdbmaker",
+                               "corto", "pbapply", "plotrix"))
 data.table::fwrite(versions, file = "", sep = "\t", quote = FALSE, na = "NA")

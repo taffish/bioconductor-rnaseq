@@ -1,30 +1,40 @@
-# Reuse the published 3.24-r1 dependency closure, including R 4.6.2 and the
-# official Bioconductor RELEASE_3_24 base. Its CI source is commit
-# c1e924a5ad7292e2ac8ed1ec484fc4aa9b309c2e. If GHCR is unavailable, restore
-# this exact index or requalify the r1 recipe on both native architectures.
-# Never substitute the floating tag or silently update the installed packages.
-FROM ghcr.io/taffish/bioconductor-rnaseq:3.24-r1@sha256:6ae7ae1f39b7f97dd41fcc711c9455d5d2face7df40d0e3536a6ffb0494bac12 AS dependencies
+# Preserve the published R 4.6.2 / Bioconductor 3.24 / DEXSeq 1.60.0
+# runtime from 635219f3d362eb920eb2a793c8403085b0040984. Recover this
+# index or requalify that exact recipe on both platforms if GHCR moves.
+FROM ghcr.io/taffish/bioconductor-rnaseq:3.24-r2@sha256:99b7b63b79c330d361192b0561137339f3c1ddc2f1b66a9a2d9b10e2e3993f73 AS dependencies
 
 USER root
-# CI supplies the actual packaging commit. Do not inherit the old revision.
-LABEL org.opencontainers.image.version="3.24-r2" org.opencontainers.image.revision=""
+LABEL org.opencontainers.image.version="3.24-r3" org.opencontainers.image.revision=""
 
-# Official 3.24 release archives. Keep both unmodified sources in the image.
-# If a release URL moves, recover the same bytes from a Bioconductor archive
-# and check these hashes before rebuilding. Changes require a new review.
-RUN set -eu; \
-    mkdir -m 0755 /opt/bioconductor-rnaseq/sources; \
-    cd /opt/bioconductor-rnaseq/sources; \
-    for name in geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz; do \
-        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 --max-time 300 \
-          -o "$name" "https://bioconductor.org/packages/3.24/bioc/src/contrib/$name"; \
+# CRAN may move a release into Archive/<package>/. Check identical bytes
+# on either route. No replacement versions. Keep raw downloads on tmpfs
+# and install the same documented source subsets that ship in the image.
+RUN --mount=type=tmpfs,target=/tmp/cran set -eu; \
+    cd /tmp/cran; \
+    dest=/opt/bioconductor-rnaseq/sources; \
+    for name in pbapply_1.7-5 plotrix_3.8-16 corto_1.4.1; do \
+        pkg=${name%_*}; \
+        base=https://cran.r-project.org/src/contrib; \
+        for url in "$base" "$base/Archive/$pkg"; do \
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 --max-time 300 \
+              -o "$name.tar.gz" "$url/$name.tar.gz" && break; \
+        done; \
     done; \
-    echo "3d03ce7f1ef1d83a8cc44d480831e045de2dc9e85beafe9681d4f7ada1bf3555  geneplotter_1.92.0.tar.gz" | sha256sum -c -; \
-    echo "767931c8715f2f5534360699b5dc2b94f27e60a5b662f52fef5a40afa752d658  DEXSeq_1.60.0.tar.gz" | sha256sum -c -; \
-    chmod 0644 geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz; \
-    R CMD INSTALL geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz
+    echo "1a6473e93da0f891e8dd6d967a7a93fa9a680a6f77d08f41502e8110b5ca9c68  pbapply_1.7-5.tar.gz" | sha256sum -c -; \
+    echo "d3f2144975f9d52593a6ee3d5ee9e555d1435d8a1a0ed521848cbba4c69c990f  plotrix_3.8-16.tar.gz" | sha256sum -c -; \
+    echo "d0d36371d8c30e8e853d547ff668ca1ac6beed265a12fca853cfd16f2dd4fc2b  corto_1.4.1.tar.gz" | sha256sum -c -; \
+    cp pbapply_1.7-5.tar.gz "$dest/"; \
+    for name in plotrix_3.8-16 corto_1.4.1; do \
+        pkg=${name%_*}; \
+        tar -xzf "$name.tar.gz" "$pkg/DESCRIPTION" "$pkg/NAMESPACE" "$pkg/R" "$pkg/man" "$pkg/inst/CITATION"; \
+        tar --sort=name --mtime=@0 --owner=0 --group=0 -czf "$dest/$name-source.tar.gz" "$pkg"; \
+    done; \
+    cd "$dest"; \
+    chmod 0644 pbapply_1.7-5.tar.gz plotrix_3.8-16-source.tar.gz corto_1.4.1-source.tar.gz; \
+    R CMD INSTALL pbapply_1.7-5.tar.gz plotrix_3.8-16-source.tar.gz corto_1.4.1-source.tar.gz
 
 FROM dependencies AS runtime
+COPY docker/SOURCES.txt /opt/bioconductor-rnaseq/SOURCES.txt
 COPY docker/R/ /opt/bioconductor-rnaseq/R/
 COPY docker/bin/ /opt/bioconductor-rnaseq/bin/
 COPY src/resource_validation.py docker/rnaseq-resources.py docker/rnaseq-tximeta.py /opt/bioconductor-rnaseq/share/
@@ -37,6 +47,9 @@ RUN set -eu; \
     chmod 0755 /opt/bioconductor-rnaseq/bin/rnaseq-*; \
     chmod 0644 /opt/bioconductor-rnaseq/R/*.R; \
     chmod 0644 /opt/bioconductor-rnaseq/share/*.py; \
+    chmod 0644 /opt/bioconductor-rnaseq/SOURCES.txt; \
+    for license in GPL-2 GPL-3 LGPL-3 Artistic-2.0; do test -s "/usr/local/lib/R/share/licenses/$license"; done; \
+    Rscript -e 'p <- c(corto="1.4.1", pbapply="1.7-5", plotrix="3.8-16"); stopifnot(all(vapply(names(p), requireNamespace, logical(1), quietly=TRUE)), all(installed.packages()[names(p), "Version"] == p), !nzchar(system.file("extdata", package="corto")), !nzchar(system.file("data", package="plotrix")))'; \
     command -v python3; command -v curl; \
     rnaseq-dexseq --help; \
     rnaseq-resources --help; rnaseq-tximeta --help; \

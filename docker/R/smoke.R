@@ -7,7 +7,8 @@ stopifnot(dir.create(scratch))
 setwd(scratch)
 pkgs <- c("DESeq2", "edgeR", "limma", "tximport", "tximeta", "apeglm",
           "ashr", "sva", "RUVSeq", "ggplot2", "pheatmap", "ComplexHeatmap",
-          "matrixStats", "readr", "data.table", "jsonlite", "rmarkdown", "optparse", "GenomeInfoDbData")
+          "matrixStats", "readr", "data.table", "jsonlite", "rmarkdown", "optparse", "GenomeInfoDbData",
+          "corto", "pbapply", "plotrix")
 run <- function(cmd, argv = character()) {
   logfile <- tempfile("command-", tmpdir = scratch)
   status <- system2(cmd, vapply(argv, shQuote, character(1)), stdout = logfile, stderr = logfile)
@@ -26,7 +27,8 @@ if (mode == "identity") {
   stopifnot(as.character(getRversion()) == "4.6.2",
             as.character(BiocManager::version()) == "3.24")
   versions <- run("rnaseq-runtime-info")
-  stopifnot("R\t4.6.2" %in% versions, "Bioconductor\t3.24" %in% versions)
+  stopifnot("R\t4.6.2" %in% versions, "Bioconductor\t3.24" %in% versions,
+            "corto\t1.4.1" %in% versions, "DEXSeq\t1.60.0" %in% versions)
 } else if (mode == "modules") {
   missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) stop("missing packages: ", paste(missing, collapse = ","))
@@ -57,7 +59,9 @@ if (mode == "identity") {
   counts <- read_table("out/counts.tsv")
   stopifnot(setequal(counts$gene_id, c("geneA","geneB")), counts$s1[counts$gene_id == "geneA"] == 60, counts$s2[counts$gene_id == "geneB"] == 4)
 } else if (mode == "dexseq") {
-  run("rnaseq-dexseq", "--help")
+  usage <- run("rnaseq-dexseq", "--help")
+  stopifnot(all(vapply(c("--paired", "--strand", "--plot-from"),
+                        function(x) any(grepl(x, usage, fixed = TRUE)), logical(1))))
   suppressPackageStartupMessages(library(DEXSeq))
   stopifnot(as.character(packageVersion("DEXSeq")) == "1.60.0")
   m <- matrix(1:16, 4, dimnames = list(NULL, paste0("s", 1:4)))

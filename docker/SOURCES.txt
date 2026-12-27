@@ -1,0 +1,28 @@
+TAFFISH bioconductor-rnaseq 3.24-r3, 2026-12-27
+The packaging and helper scripts use Apache-2.0. The R packages retain
+their own terms. No warranty. See /usr/local/lib/R/share/licenses/ for
+the license texts, sources/ here for corresponding source, and each
+package DESCRIPTION and citation(package) for authors and citations.
+
+From CRAN (https://cran.r-project.org/src/contrib/):
+  corto 1.4.1, LGPL-3.0, Federico M. Giorgi and contributors.
+  pbapply 1.7-5, GPL-2.0-or-later, Peter Solymos, Zygmunt Zawadzki et al.
+  plotrix 3.8-16, GPL-2.0-or-later, Jim Lemon and contributors.
+
+TAFFISH repacked corto and plotrix on 2026-12-27. Each *-source.tar.gz
+contains the original R code, DESCRIPTION, NAMESPACE, manuals and
+CITATION exactly as used to install it. The extra files, including
+sample data, vignettes and demos, are omitted. Examples that depend on
+them require separately authorized inputs. pbapply is unchanged.
+To reinstall from this directory in a compatible writable library:
+  R CMD INSTALL sources/pbapply_1.7-5.tar.gz sources/plotrix_3.8-16-source.tar.gz sources/corto_1.4.1-source.tar.gz
+
+From Bioconductor 3.24 (https://bioconductor.org/packages/3.24/bioc/):
+  DEXSeq 1.60.0, GPL-3.0-or-later, Simon Anders, Alejandro Reyes and
+  Hugo Gruson. geneplotter 1.92.0, Artistic-2.0, Robert Gentleman et al.
+  These two source archives are unchanged from 3.24-r2.
+
+The full package inventory is in installed-packages.tsv. System package
+notices are under /usr/share/doc. The source build recipe is docker/Dockerfile
+in https://github.com/taffish/bioconductor-rnaseq (v3.24-r3 after release).
+No rights to external data or images are conveyed.
