@@ -56,6 +56,17 @@ if (mode == "identity") {
   nonempty(file.path("out", c("counts.tsv", "abundance.tsv", "length.tsv", "tximport.rds", "run.manifest.json")))
   counts <- read_table("out/counts.tsv")
   stopifnot(setequal(counts$gene_id, c("geneA","geneB")), counts$s1[counts$gene_id == "geneA"] == 60, counts$s2[counts$gene_id == "geneB"] == 4)
+} else if (mode == "dexseq") {
+  run("rnaseq-dexseq", "--help")
+  suppressPackageStartupMessages(library(DEXSeq))
+  stopifnot(as.character(packageVersion("DEXSeq")) == "1.60.0")
+  m <- matrix(1:16, 4, dimnames = list(NULL, paste0("s", 1:4)))
+  samples <- data.frame(condition = factor(c("A", "A", "B", "B")),
+                        row.names = colnames(m))
+  dxd <- DEXSeqDataSet(m, samples, design = ~ sample + exon + condition:exon,
+                       featureID = rep(c("E001", "E002"), 2),
+                       groupID = rep(c("g1", "g2"), each = 2))
+  stopifnot(all(featureCounts(dxd) == m), all(counts(dxd)[, 5:8] == m[c(2,1,4,3), ]))
 } else if (mode == "deseq2") {
   set.seed(23)
   base <- rep(c(8,12,20,35,60,100,160,240), 5)

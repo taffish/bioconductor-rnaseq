@@ -1,34 +1,34 @@
-# The official multi-platform release pins R and the base system by digest.
-# If it disappears, verify a replacement release and repeat both native builds;
-# never silently fall back to the moving tag or a development image.
-FROM bioconductor/bioconductor_docker:RELEASE_3_24@sha256:4d674c1916aecfe940d95a8135fa67f2529aa431364fb3b7ff2d23a52a8ed363 AS dependencies
-
-ARG BIOCONDUCTOR_VERSION=3.24
-ARG R_VERSION=4.6.2
-
-LABEL maintainer="taffish@163.com"
+# Reuse the published 3.24-r1 dependency closure, including R 4.6.2 and the
+# official Bioconductor RELEASE_3_24 base. Its CI source is commit
+# c1e924a5ad7292e2ac8ed1ec484fc4aa9b309c2e. If GHCR is unavailable, restore
+# this exact index or requalify the r1 recipe on both native architectures.
+# Never substitute the floating tag or silently update the installed packages.
+FROM ghcr.io/taffish/bioconductor-rnaseq:3.24-r1@sha256:6ae7ae1f39b7f97dd41fcc711c9455d5d2face7df40d0e3536a6ffb0494bac12 AS dependencies
 
 USER root
-ENV BIOCONDUCTOR_VERSION=${BIOCONDUCTOR_VERSION}
-ENV R_VERSION=${R_VERSION}
+# CI supplies the actual packaging commit. Do not inherit the old revision.
+LABEL org.opencontainers.image.version="3.24-r2" org.opencontainers.image.revision=""
 
-# Bioconductor release repositories and CRAN remain upstream-managed sources.
-# Patch versions and archive availability may drift; the inventory below is a
-# receipt, not a complete input lock. Diagnose missing/changed dependencies and
-# validate a new app release rather than weakening checks or mixing releases.
-RUN Rscript -e 'options(repos = c(CRAN = "https://cloud.r-project.org"), timeout = 600); stopifnot(as.character(getRversion()) == Sys.getenv("R_VERSION")); stopifnot(requireNamespace("BiocManager", quietly = TRUE)); stopifnot(as.character(BiocManager::version()) == Sys.getenv("BIOCONDUCTOR_VERSION")); pkgs <- c("DESeq2","edgeR","limma","tximport","tximeta","apeglm","ashr","sva","RUVSeq","ggplot2","pheatmap","ComplexHeatmap","matrixStats","readr","data.table","jsonlite","rmarkdown","optparse"); missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]; if (length(missing)) BiocManager::install(missing, version = Sys.getenv("BIOCONDUCTOR_VERSION"), ask = FALSE, update = FALSE, Ncpus = 2); missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]; if (length(missing)) stop("missing R packages after install: ", paste(missing, collapse = ", "))'
-
-# Local annotation construction needs this upstream taxonomy data package too.
-# It is package data, not a production transcriptome/annotation bundle.
-RUN Rscript -e 'options(repos=c(CRAN="https://cloud.r-project.org"), timeout=600); if (!requireNamespace("GenomeInfoDbData", quietly=TRUE)) BiocManager::install("GenomeInfoDbData", version=Sys.getenv("BIOCONDUCTOR_VERSION"), ask=FALSE, update=FALSE, Ncpus=2); stopifnot(requireNamespace("GenomeInfoDbData", quietly=TRUE))'
+# Official 3.24 release archives. Keep both unmodified sources in the image.
+# If a release URL moves, recover the same bytes from a Bioconductor archive
+# and check these hashes before rebuilding. Changes require a new review.
+RUN set -eu; \
+    mkdir -m 0755 /opt/bioconductor-rnaseq/sources; \
+    cd /opt/bioconductor-rnaseq/sources; \
+    for name in geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz; do \
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 --max-time 300 \
+          -o "$name" "https://bioconductor.org/packages/3.24/bioc/src/contrib/$name"; \
+    done; \
+    echo "3d03ce7f1ef1d83a8cc44d480831e045de2dc9e85beafe9681d4f7ada1bf3555  geneplotter_1.92.0.tar.gz" | sha256sum -c -; \
+    echo "767931c8715f2f5534360699b5dc2b94f27e60a5b662f52fef5a40afa752d658  DEXSeq_1.60.0.tar.gz" | sha256sum -c -; \
+    chmod 0644 geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz; \
+    R CMD INSTALL geneplotter_1.92.0.tar.gz DEXSeq_1.60.0.tar.gz
 
 FROM dependencies AS runtime
 COPY docker/R/ /opt/bioconductor-rnaseq/R/
 COPY docker/bin/ /opt/bioconductor-rnaseq/bin/
 COPY src/resource_validation.py docker/rnaseq-resources.py docker/rnaseq-tximeta.py /opt/bioconductor-rnaseq/share/
 COPY docker/resource_fixture.py docker/test-resources.py docker/test-resource-safety.py docker/test-resource-contract.py /opt/bioconductor-rnaseq/share/
-
-ENV PATH=/opt/bioconductor-rnaseq/bin:${PATH}
 
 # Fit models and render plots only in runtime acceptance, not image builds.
 # Fix complete parent-chain permissions before ordinary-user/SIF validation.
@@ -38,7 +38,9 @@ RUN set -eu; \
     chmod 0644 /opt/bioconductor-rnaseq/R/*.R; \
     chmod 0644 /opt/bioconductor-rnaseq/share/*.py; \
     command -v python3; command -v curl; \
+    rnaseq-dexseq --help; \
     rnaseq-resources --help; rnaseq-tximeta --help; \
+    Rscript -e 'suppressPackageStartupMessages(library(DEXSeq)); stopifnot(as.character(packageVersion("DEXSeq")) == "1.60.0", as.character(packageVersion("geneplotter")) == "1.92.0", all(vapply(c("txdbmaker","GenomicFeatures","GenomicAlignments","Rsamtools"), requireNamespace, logical(1), quietly=TRUE)))'; \
     rnaseq-runtime-info > /opt/bioconductor-rnaseq/runtime-versions.tsv; \
     Rscript -e 'stopifnot(as.character(getRversion()) == Sys.getenv("R_VERSION"), as.character(BiocManager::version()) == Sys.getenv("BIOCONDUCTOR_VERSION")); p <- installed.packages(fields=c("License","Repository")); write.table(p[,c("Package","Version","License","Repository","Built")], "/opt/bioconductor-rnaseq/installed-packages.tsv", sep="\t", row.names=FALSE, quote=TRUE)'; \
     dpkg-query -W > /opt/bioconductor-rnaseq/system-packages.tsv; \
