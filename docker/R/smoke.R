@@ -8,7 +8,8 @@ setwd(scratch)
 pkgs <- c("DESeq2", "edgeR", "limma", "tximport", "tximeta", "apeglm",
           "ashr", "sva", "RUVSeq", "ggplot2", "pheatmap", "ComplexHeatmap",
           "matrixStats", "readr", "data.table", "jsonlite", "rmarkdown", "optparse", "GenomeInfoDbData",
-          "corto", "pbapply", "plotrix")
+          "corto", "pbapply", "plotrix",
+          "pathview", "GENIE3", "STRINGdb", "GOplot", "EBSeq")
 run <- function(cmd, argv = character()) {
   logfile <- tempfile("command-", tmpdir = scratch)
   status <- system2(cmd, vapply(argv, shQuote, character(1)), stdout = logfile, stderr = logfile)
@@ -28,7 +29,9 @@ if (mode == "identity") {
             as.character(BiocManager::version()) == "3.24")
   versions <- run("rnaseq-runtime-info")
   stopifnot("R\t4.6.2" %in% versions, "Bioconductor\t3.24" %in% versions,
-            "corto\t1.4.1" %in% versions, "DEXSeq\t1.60.0" %in% versions)
+            "corto\t1.4.1" %in% versions, "DEXSeq\t1.60.0" %in% versions,
+            all(c("pathview\t1.54.0", "GENIE3\t1.36.0", "STRINGdb\t2.26.0",
+                  "GOplot\t1.0.2", "EBSeq\t2.12.0") %in% versions))
 } else if (mode == "modules") {
   missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) stop("missing packages: ", paste(missing, collapse = ","))

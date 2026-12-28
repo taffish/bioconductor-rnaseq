@@ -1,4 +1,4 @@
-TAFFISH bioconductor-rnaseq 3.24-r3, 2026-12-27
+TAFFISH bioconductor-rnaseq 3.24-r4, 2026-12-28
 The packaging and helper scripts use Apache-2.0. The R packages retain
 their own terms. No warranty. See /usr/local/lib/R/share/licenses/ for
 the license texts, sources/ here for corresponding source, and each
@@ -24,5 +24,84 @@ From Bioconductor 3.24 (https://bioconductor.org/packages/3.24/bioc/):
 
 The full package inventory is in installed-packages.tsv. System package
 notices are under /usr/share/doc. The source build recipe is docker/Dockerfile
-in https://github.com/taffish/bioconductor-rnaseq (v3.24-r3 after release).
+in https://github.com/taffish/bioconductor-rnaseq (v3.24-r4 after release).
 No rights to external data or images are conveyed.
+
+Added in 3.24-r4
+================
+sources-r4.tsv gives the package, version, SHA256 and upstream repository
+for each unmodified source in sources/. Keep all bundled notices, examples,
+documentation, data and citations with these sources. Full authorship and
+terms appear in DESCRIPTION and the source files. To reinstall in a
+compatible writable library with the build dependencies, use
+
+  cd /opt/bioconductor-rnaseq/sources
+  while read -r pkg version sum repo; do
+      file="${pkg}_${version}.tar.gz"
+      echo "$sum  $file" | sha256sum -c - && R CMD INSTALL "$file" || exit 1
+  done < ../sources-r4.tsv
+
+Bioconductor 3.24
+  pathview 1.54.0, GPL-3.0-or-later, Weijun Luo. Please cite Luo W and
+    Brouwer C (2013), Bioinformatics 29, 1830-1831, doi:10.1093/bioinformatics/btt285.
+  KEGGgraph 1.74.0, GPL-2.0-or-later, Jitao David Zhang and contributors.
+  graph 1.92.0, Artistic-2.0, Robert Gentleman and contributors.
+  Rgraphviz 2.58.0, EPL, Kasper Daniel Hansen and contributors.
+    See src/graphviz/COPYING (EPL 1.0), AUTHORS, lib/rbtree/LICENSE and
+    libltdl/COPYING.LIB in its source for bundled Graphviz 2.28.0.
+  org.Hs.eg.db 3.24.6, Artistic-2.0, Bioconductor Core Team.
+  GENIE3 1.36.0, GPL-2.0-or-later in DESCRIPTION, Van Anh Huynh-Thu,
+    Sara Aibar and Pierre Geurts. Read the distribution notice below.
+  STRINGdb 2.26.0, GPL-2.0, Andrea Franceschini.
+  EBSeq 2.12.0, Artistic-2.0, Xiuyu Ma, Ning Leng and contributors.
+
+CRAN
+  reshape2 1.4.5, MIT, Hadley Wickham. Full terms below.
+  proto 1.0.0, GPL-2.0, Gabor Grothendieck and contributors.
+  gsubfn 0.7, GPL-2.0-or-later, G. Grothendieck.
+  chron 2.3-64, GPL-2.0, David James, Kurt Hornik and contributors.
+  sqldf 0.4-12, GPL-2.0, G. Grothendieck.
+  igraph 2.3.4, GPL-2.0-or-later, Gábor Csárdi, Tamás Nepusz and contributors.
+    See src/vendor/ and inst/AUTHORS for included code and separate notices.
+  gtools 3.9.5, GPL-2.0, Gregory R. Warnes and contributors.
+  caTools 1.18.5, GPL-3.0, Jarek Tuszynski and contributors.
+  gplots 3.3.0, GPL-2.0, Gregory R. Warnes and contributors.
+  hash 2.2.6.4, GPL-2.0-or-later, Christopher Brown and contributors.
+  ggdendro 0.2.0, GPL-2.0 or GPL-3.0, Andrie de Vries and Brian D. Ripley.
+  gridExtra 2.3.1, GPL-2.0-or-later, Baptiste Auguie and contributors.
+  GOplot 1.0.2, GPL-2.0, Wencke Walter and Fatima Sanchez-Cabo.
+  blockmodeling 1.1.9, GPL-2.0-or-later, Aleš Žiberna and contributors.
+
+Redistribution review
+  GENIE3/src/GENIE3.c contains Pierre Geurts' notice (c) 2002-2010:
+  "(Please do not distribute without permission of the author)"
+  Confirm permission covering source and binaries before redistribution.
+  Software licensing alone does not confer rights to third-party material.
+  In particular, pathview and KEGGgraph contain KEGG examples and mappings.
+  Check rights for included data and documents, downloads, services, and
+  images or results before use or sharing. Refer to
+  https://www.kegg.jp/kegg/legal.html and https://www.kegg.jp/kegg/rest/ .
+  STRING outputs require attribution. See https://string-db.org/cgi/access
+  for terms and separate provisions for third-party sources.
+
+reshape2 (CRAN MIT template and upstream LICENSE)
+Copyright (c) 2008-2016, Hadley Wickham
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

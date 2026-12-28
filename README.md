@@ -1,46 +1,64 @@
 # taf-bioconductor-rnaseq
 
-TAFFISH-maintained R/Bioconductor RNA-seq statistics runtime and helper CLIs.
+Run R scripts and command-line helpers for RNA-seq statistics in a
+TAFFISH-maintained [Bioconductor 3.24](https://www.bioconductor.org/news/bioc_3_24_release/)
+environment with R 4.6.2.
 
-Package identity:
+- Tool: `taf-bioconductor-rnaseq`, version **3.24-r4**
+- Image: `ghcr.io/taffish/bioconductor-rnaseq:3.24-r4`
+- Platforms: `linux/amd64` and `linux/arm64`
+- License: Apache-2.0 for the packaging and helpers. Bundled components
+  retain their own licenses.
 
-- Command: taf-bioconductor-rnaseq
-- Kind: tool; version: **3.24-r3**
-- Runtime: Bioconductor 3.24, R 4.6.2
-- Image: ghcr.io/taffish/bioconductor-rnaseq:3.24-r3
-- Packaging/helper license: Apache-2.0; bundled components retain their licenses
-- Upstream: [Bioconductor 3.24](https://www.bioconductor.org/news/bioc_3_24_release/)
+Version 3.24-r4 adds [five R packages](#five-additional-r-packages) and
+17 dependencies without changing the versions of the 265 R packages in
+3.24-r3. The existing commands and options are unchanged.
 
 ## Scope and container contents
 
-The default command is Rscript. The image includes DEXSeq, DESeq2, edgeR, limma,
+The default command is `Rscript`. The image includes DEXSeq, DESeq2, edgeR, limma,
 tximport, tximeta, apeglm, ashr, sva, RUVSeq, ggplot2, pheatmap, ComplexHeatmap,
-matrixStats, readr, data.table, jsonlite, rmarkdown, optparse and corto.
+matrixStats, readr, data.table, jsonlite, rmarkdown, optparse, corto, pathview, GENIE3,
+STRINGdb, GOplot and EBSeq.
 
-Stable helpers: rnaseq-runtime-info, rnaseq-deseq2, rnaseq-tximport, rnaseq-pca.
-rnaseq-resources prepares explicit annotation members. rnaseq-tximeta
-imports Salmon quantifications with those annotations offline. rnaseq-dexseq
-uses local GTF and BAM inputs for a two-condition differential exon usage test.
+| Task | Command |
+| --- | --- |
+| List runtime and selected package versions | `rnaseq-runtime-info` |
+| [Analyze count matrices, import quantifications or run PCA](#analysis-helpers) | `rnaseq-deseq2`, `rnaseq-tximport`, `rnaseq-pca` |
+| [Test differential exon usage in two conditions](#dexseq-differential-exon-usage) using local GTF and BAM files | `rnaseq-dexseq` |
+| [Prepare annotations and import Salmon quantifications offline](#annotation-resources-and-offline-tximeta) | `rnaseq-resources`, `rnaseq-tximeta` |
 
-This is not an aligner, quantifier, reference bundle, workflow engine or hosted
-R service. Salmon, Kallisto, RSEM, STAR, HISAT2 and the separate RNA-seq Flow are
-not bundled. RStudio/limmaGUI/Shiny and web services are not supported entry
-points, even where the base supplies related files. No service or port starts.
-Static PCA/MA PDFs are ordinary files, viewed outside the container. Custom R
-scripts remain available; not every optional package, remote database, GUI or
-production-data combination is promised.
+Supply your own project inputs and matching reference files. The image does
+not include Salmon, Kallisto, RSEM, STAR, HISAT2 or the separate RNA-seq Flow.
+The launcher does not start a service or open a port. RStudio, limmaGUI,
+Shiny and web services are not supported entry points, even if the base
+image contains related files. Open the static PCA and MA plots in a PDF
+viewer outside the container. Custom R scripts may require additional
+packages, databases or network access.
 
 ## Install and usage
 
-    taf install bioconductor-rnaseq
+Run `taf update` to refresh your local TAFFISH Index. If the Index lists
+`3.24-r4` and its image is available, install that exact revision with
+`taf install bioconductor-rnaseq 3.24-r4`.
+
+Use `taf-bioconductor-rnaseq-v3.24-r4` to select it explicitly. Examples
+using `taf-bioconductor-rnaseq` assume that the unversioned command points
+to this revision. Check the wrapper version with `taf-bioconductor-rnaseq --version`.
+
+Use the first two commands below for wrapper help and Rscript help,
+respectively. The remaining commands report the R version, list runtime
+components and run a script you supply.
+
     taf-bioconductor-rnaseq --help
     taf-bioconductor-rnaseq -- --help
     taf-bioconductor-rnaseq Rscript --version
     taf-bioconductor-rnaseq rnaseq-runtime-info
     taf-bioconductor-rnaseq Rscript analysis.R
 
-Automatic command mode runs the named executable in the same image. Wrapper
---version is the TAFFISH release, not R. --compile prints generated shell only.
+Automatic command mode runs the named executable in the same image.
+The wrapper option `--compile` prints the generated shell command without
+running it.
 
 TAFFISH 0.13.0 joins arguments with spaces to form shell command text.
 Use only trusted commands, paths and inputs. Your own shell can expand
@@ -69,8 +87,8 @@ Both calls below should print `7L`. The second feeds a finite stream from
 your shell. Use `Rscript -` this way only when the generated command leaves
 stdin available to R.
 
-    taf-bioconductor-rnaseq-v3.24-r3 Rscript --vanilla check.R
-    taf-bioconductor-rnaseq-v3.24-r3 Rscript --vanilla - < check.R
+    taf-bioconductor-rnaseq-v3.24-r4 Rscript --vanilla check.R
+    taf-bioconductor-rnaseq-v3.24-r4 Rscript --vanilla - < check.R
 
 **Check inline code before running it.** Both explicit `Rscript -e` and
 the default `-e` route pass through the shell. Inspect `--compile` with the
@@ -155,7 +173,8 @@ Output names:
 - These three also write versions.tsv, run.manifest.json and sessionInfo.txt.
   Nonempty output directories require explicit --force. Force overwrites helper
   output names, preserves unrelated files and is **not transactional**. Failures
-  may leave partial results; prefer a new directory.
+  may leave partial results. Use a new directory and keep inputs separate
+  from output files.
 
 ### rnaseq-tximport options and output checks
 
@@ -181,18 +200,18 @@ and check the returned object's class and available components before export.
 The helper follows the [DEXSeq 1.60.0 R workflow](https://bioconductor.org/packages/3.24/bioc/html/DEXSeq.html).
 Use the versioned launcher to check the package or run the helper.
 
-    taf-bioconductor-rnaseq-v3.24-r3 Rscript -e "'packageVersion(\"DEXSeq\")'"
-    taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --help
-    taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --gtf parts.gtf \
+    taf-bioconductor-rnaseq-v3.24-r4 Rscript -e "'packageVersion(\"DEXSeq\")'"
+    taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --help
+    taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --gtf parts.gtf \
       --samples bam.tsv --contrast condition:B:A --gene G1 --outdir deu
 
 The example above retains the single-end, unstranded call with a combined plot.
 For paired inputs, run statistics first. Run the second command with just
 a trusted results object to choose a gene later.
 
-    taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --gtf parts.gtf \
+    taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --gtf parts.gtf \
       --samples pair-samples.tsv --contrast condition:B:A --paired --outdir paired
-    taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --plot-from paired/dexseq.rds \
+    taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --plot-from paired/dexseq.rds \
       --gene G2 --outdir plot
 
 Supply a local GTF with gene_id and transcript_id on exon rows. The TSV
@@ -284,7 +303,7 @@ or require HTSeq.
 
 ### Native corto 1.4.1
 
-Run `taf-bioconductor-rnaseq-v3.24-r3 Rscript corto.R` in a new working
+Run `taf-bioconductor-rnaseq-v3.24-r4 Rscript corto.R` in a new working
 directory. This example uses arbitrary numeric rows. Save it as corto.R.
 Existing corto.rds would be replaced by saveRDS.
 
@@ -304,28 +323,129 @@ datasets from plotrix are omitted. Help examples that load them require
 separate, authorized inputs. The runtime keeps the original R functions,
 help pages and citations.
 
-### Optional packages excluded from this image
+### Five additional R packages
 
-- [pathview 1.54.0](https://bioconductor.org/packages/3.24/bioc/html/pathview.html)
-  and KEGGgraph include pathway data and examples. We could not establish
-  permission to redistribute those materials in a public image. The
-  original pathview can download missing files automatically. This package
-  supplies neither pathview nor an offline mapping command. The existing
-  KEGGREST client is still a dependency of the underlying runtime.
-  Check [KEGG terms](https://www.kegg.jp/kegg/legal.html) and
-  [API restrictions](https://www.kegg.jp/kegg/rest/) before requesting
-  data. Non-academic use requires a commercial license. Confirm separate
-  rights to services, mappings, KGML, images and redistribution of results.
-- [GENIE3 1.36.0](https://bioconductor.org/packages/3.24/bioc/html/GENIE3.html)
-  declares GPL (>= 2), while its C file asks for permission to distribute.
-  Public image redistribution remains unresolved.
+Use these packages directly from a trusted R script in a new working
+directory. They share the existing R library and do not add a command,
+database installer or service. `rnaseq-runtime-info` lists their versions.
+
+| Package | Local call and inputs | Check the result |
+| --- | --- | --- |
+| [pathview 1.54.0](https://bioconductor.org/packages/3.24/bioc/html/pathview.html) | Load pathview first. Supply authorized local XML and PNG files in kegg.dir and values named with matching IDs. | For one map in native mode, check the returned mapping, matched IDs and newly rendered PNG. |
+| [GENIE3 1.36.0](https://bioconductor.org/packages/3.24/bioc/html/GENIE3.html) | GENIE3::GENIE3 takes a numeric matrix with unique row names. | Inspect the named weight matrix and GENIE3::getLinkList output. |
+| [STRINGdb 2.26.0](https://bioconductor.org/packages/3.24/bioc/html/STRINGdb.html) | Create a STRINGdb object with a known database version and an explicit input_directory. | Check the local graph, including the combined score cutoff and IDs. |
+| [GOplot 1.0.2](https://CRAN.R-project.org/package=GOplot) | GOplot::circle_dat combines terms and scores. GOplot::GOBar draws the resulting table. | Match IDs and counts before printing the plot to a graphics device. |
+| [EBSeq 2.12.0](https://bioconductor.org/packages/3.24/bioc/html/EBSeq.html) | EBSeq::MedianNorm takes a numeric matrix with multiple columns. | Check finite size factors and the dimensions returned by EBSeq::GetNormalizedMat. |
+
+For a small numeric check, save these lines as numbers.R and run
+`taf-bioconductor-rnaseq-v3.24-r4 Rscript --vanilla numbers.R`.
+
+    z <- outer(1:5, c(1, 2, 4))
+    sf <- EBSeq::MedianNorm(z)
+    print(sf)
+    stopifnot(max(abs(sf - c(.5, 1, 2))) < 1e-10)
+
+This prints 0.5, 1 and 2 without writing a file. Use scripts for expressions
+containing dollar signs or shell metacharacters. See the quoting notes above.
+
+#### Local files and network access
+
+For pathview, load `library(pathview)` and use the same species code and
+five-digit identifier for the input pair, for example ko99999.xml and
+ko99999.png for a local test. In native mode the first is a KGML document
+and the second supplies the base image with matching coordinates. Set
+`kegg.dir` to the directory containing both files. Use compatible identifiers
+to avoid online conversions. Give `out.suffix` a fresh name. The result for
+a single value column is written in the working directory, for example
+ko99999.test.png with suffix test. Existing output can be replaced.
+A missing member can trigger a download. A skipped map, including too few
+mappable nodes, can return numeric zero while Rscript exits successfully.
+Check for a list, the expected entries in plot.data.gene or plot.data.cpd
+and a new readable image. Preserve originals outside the output directory.
+On a blank image with no black pixels in the selected regions, native
+pathview can warn about row counts in cbind(blk.ind, j). Check the
+mapping table and rendered regions before relying on the output.
+
+STRINGdb can look up an omitted or unknown version online. For a local
+functional graph, select a known version, such as 12.5, and supply a
+nonempty matching links file in input_directory. For threshold 500 the
+default combined-only mode looks for SPECIES.protein.links.v12.5.min500.txt.gz.
+Replace SPECIES with the numeric ID. The space-delimited table has
+protein1, protein2 and combined_score columns. Missing or empty files can
+trigger a download. Other methods may request additional files or send
+identifiers and settings to STRING. Verify the provenance and contents of
+any cache before reuse. A nonempty file alone does not validate its data.
+
+Use only authorized files. Place them under the working directory or
+bind a trusted directory read-only at /inputs, using
+`--volume=/absolute/host/path:/inputs:ro` for Docker or Podman and
+`--bind=/absolute/host/path:/inputs:ro` for Apptainer in the appropriate
+TAFFISH run arguments. To require isolation, include `--network none` for
+Docker or Podman, or `--net --network none` for Apptainer where supported.
+The helper annotation mount below does not manage these package caches.
+
+#### Rights and citations
+
+The image retains the **22 unmodified source archives added in 3.24-r4**:
+the five packages above and their 17 new dependencies, including the
+examples, data, documentation and notices supplied in those archives.
+This set does not cover the entire R installation. See
+[License and citation](#license-and-citation) for the earlier packages,
+including the source subsets for corto and plotrix.
+
+Under `/opt/bioconductor-rnaseq/`, `sources/` contains the archives,
+`sources-r4.tsv` lists the 22 package names, versions, SHA-256 checksums
+and repository URLs, and `SOURCES.txt` identifies authors, notices and
+reinstallation instructions. Review each package's `DESCRIPTION`, source
+notices and `citation(package)` in R. Before redistributing an image or its
+components, check the terms for source and binary distribution and retain
+the applicable notices, corresponding source and build instructions.
+
+Check the terms for bundled data and documentation separately from those
+for new downloads, external services and sharing results.
+
+- Formally cite [Luo and Brouwer (2013)](https://doi.org/10.1093/bioinformatics/btt285)
+  for pathview. The pathview and KEGGgraph packages declare
+  GPL-3.0-or-later and GPL-2.0-or-later, respectively. Their archives
+  include KGML examples and mapping tables. The pathview archive also
+  includes a PNG, and the graph package includes KEGG-derived examples
+  such as `MAPKsig`. Consult the [KEGG terms](https://www.kegg.jp/kegg/legal.html)
+  for permitted uses, services, commercial use and redistribution. Check
+  the [API conditions](https://www.kegg.jp/kegg/rest/) for online requests.
+- GENIE3 1.36.0 declares GPL-2.0-or-later in `DESCRIPTION`. Separately,
+  in `src/GENIE3.c`, Pierre Geurts asks readers not to distribute the code
+  without the author's permission. Both notices appear in
+  `sources/GENIE3_1.36.0.tar.gz`. The compiled library is
+  `/usr/local/lib/R/site-library/GENIE3/libs/GENIE3.so`.
+- STRINGdb and GOplot use GPL-2.0. EBSeq uses Artistic-2.0. Check the
+  original providers' terms for included examples. Follow [STRING's
+  attribution instructions](https://string-db.org/cgi/access) for STRING
+  outputs. The STRINGdb `diff_exp_example1` and GOplot `EC` examples cite GEO
+  studies GSE9008 and GSE47067, respectively. Third-party material can
+  have separate terms. The EBSeq manual describes the four bundled
+  example datasets as simulations.
+- The org.Hs.eg.db 3.24.6 SQLite metadata lists KEGG GENOME (2011-03-15),
+  NCBI Entrez Gene, Ensembl identifiers, UCSC, Gene Ontology and UniProt.
+  This image preserves the package's database unchanged. Consult the source
+  dates and terms for each component before redistribution. The metadata
+  dates for [Gene Ontology](https://geneontology.org/docs/go-citation-policy/)
+  and [UniProt](https://www.uniprot.org/help/license) are 2026-10-19 and
+  2026-10-23, respectively. Credit the Gene Ontology Consortium and the
+  UniProt Consortium for their data under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Check
+  third-party exceptions and retain any additional attribution.
+- Review the notices for bundled libraries as well. Rgraphviz includes
+  Graphviz 2.28.0 and its notices under `src/graphviz/`. The igraph
+  archive includes third-party code under `src/vendor/` and credits in
+  `inst/AUTHORS`. `SOURCES.txt` includes the MIT notice for reshape2
+  (copyright 2008–2016, Hadley Wickham).
 
 ## Annotation resources and offline tximeta
 
 Count/metadata/quantification/tx2gene files are project inputs. GTF annotations
 and derived TxDb databases are independently fixed reusable members.
-No production GTF, FASTA or annotation database is bundled. Small package
-catalogues remain upstream package data.
+The image includes org.Hs.eg.db 3.24.6 for pathview. It supplies no prepared
+tximeta reference member. Select the files matching your own inputs.
 
 Full tximeta is retained. Its ordinary R API may download annotations,
 AnnotationHub records, sequence information or FASTA; BiocFileCache needs
@@ -403,7 +523,7 @@ already verified source cache can be reused. Setup requires a writable root
 parent. Docker/Podman operators should select their ordinary UID/GID for
 host-owned files, as in the site examples. Apptainer uses its invoking user.
 
-### Administrator-once site installation
+### Site installation by an administrator
 
 An administrator creates a dedicated parent owned by the installing account.
 Ordinary users subsequently read members, not the private setup cache.
@@ -427,9 +547,11 @@ Ordinary users subsequently read members, not the private setup cache.
     taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
       --recipe reference.json --allow-network
 
-The same procedure supports /opt/taffish/databases/bioconductor-rnaseq.
-Member directories are 0755 and files 0644; setup caches are caller-owned 0700.
-Existing ancestors are not recursively chmodded. Avoid commas/colons in roots.
+The same procedure supports `/opt/taffish/databases/bioconductor-rnaseq`.
+Member directories use mode 0755 and files use 0644. Setup caches belong to
+the installing user and use mode 0700. Setup does not recursively change
+permissions on existing parent directories. Avoid commas and colons in
+root paths.
 
 ### Discovery, verification and analysis
 
@@ -503,41 +625,53 @@ Restore damaged libraries from verified backups or use a new root/member ID.
 
 ## Build and validation boundaries
 
-The 3.24-r3 Dockerfile pins the published [3.24-r2 dependency image](https://github.com/taffish/bioconductor-rnaseq/tree/v3.24-r2)
-by its multi-platform registry digest. This preserves the official
-Bioconductor 3.24 base, R 4.6.2, the previous package set and the helper
-environment. DEXSeq and geneplotter come from SHA256-verified 3.24 source
-archives in that image. This version adds SHA256-verified CRAN releases of
-corto 1.4.1, pbapply 1.7-5 and plotrix 3.8-16 without upgrading existing
-packages. rnaseq-runtime-info prints packageVersion() forms such as
-1.7.5 and 3.8.16. The original 3.24-r1 recipe
-uses mutable release repositories and CRAN. A rebuild from those repositories
-requires new checks. See the recovery comments in docker/Dockerfile.
-The image records runtime-versions.tsv, installed-packages.tsv and
-system-packages.tsv in /opt/bioconductor-rnaseq. Dependency changes require a new app release.
+The [Dockerfile](docker/Dockerfile) pins the
+[3.24-r3 base](https://github.com/taffish/bioconductor-rnaseq/tree/v3.24-r3)
+by its multi-platform image digest. It checks the 22 new source archives
+against [sources-r4.tsv](docker/sources-r4.tsv) before installing them
+without network access. The base retains the official Bioconductor 3.24
+environment, R 4.6.2, DEXSeq, geneplotter, corto, pbapply and plotrix.
+The original 3.24-r1 recipe used repositories that can change over time.
+Rebuilding from those repositories requires a new version check.
+See the Dockerfile for instructions on recovering the pinned base.
 
-Declared platforms: native linux/amd64 and linux/arm64. Public CLI behavior is
-backend-neutral; backend-specific setup/binds are shown above. Build checks
-only identity, package availability and help. Fitting, plotting and resource
-preparation are runtime tests, never architecture-sensitive build assertions.
+The directory `/opt/bioconductor-rnaseq/` contains `runtime-versions.tsv`,
+`installed-packages.tsv` and `system-packages.tsv`. For exact package
+version strings, use `installed-packages.tsv`. Like R's `packageVersion()`,
+`rnaseq-runtime-info` displays `1.7-5` as `1.7.5` and `3.8-16` as `3.8.16`.
+Capture its TSV output separately from stderr, which can contain citation
+messages and import warnings.
 
-On both build platforms, R printed OpenTelemetry diagnostics about an
-absent otelsdk package during image checks. Those checks returned zero.
-Telemetry is outside the tested interface. Use the declared software
-versions, exit statuses and output checks to verify the installation.
+### Local validation
 
-The local ARM64 image occupies 5,596,305,542 bytes and the amd64 image
-5,687,421,616 bytes in uncompressed engine accounting. Most space is
-inherited from the R and system runtime. The corresponding sources for added R packages are included.
+Both builds retained all 265 existing R package versions and added 22,
+bringing the inventory to 287. The build checks verified runtime versions,
+package availability and command help. R reported that `otelsdk` was
+missing in OpenTelemetry diagnostics on both platforms. The checks
+exited with status 0. Telemetry was not tested.
 
-Acceptance uses synthetic inputs: independent exact smoke, ordinary-user
-read-only-root execution, real wrappers, resource installation, negative cases,
-recovery/idempotence and read-only sharing. PDFs need content/render checks.
-Complete production downloads, production/site deployments and scientific
-analyses are **not validated** by tiny tests. Native validation covers
-ARM64 Docker/Podman and amd64 Docker/Podman/Apptainer. See release.md
-for the scope. Public CI, registry and index checks are separate. Registry
-download sizes differ from the uncompressed values above.
+| Image platform | Backends tested | Uncompressed size reported by Docker |
+| --- | --- | --- |
+| `linux/arm64` | Docker, Podman | 6,198,789,953 bytes (5.77 GiB) |
+| `linux/amd64` | Docker, Podman, Apptainer | 6,290,597,783 bytes (5.86 GiB) |
+
+These are local image sizes, not registry download sizes. The additions
+included compiled libraries, the `org.Hs.eg.db` SQLite database and
+138,083,983 bytes of source archives.
+
+Runtime tests used synthetic inputs. All five new packages ran together
+in one R process on each of the five platform and backend combinations.
+Five tables and two PNG files from each run matched the outputs of a
+direct Rscript invocation on amd64 Docker. Tests used locally generated
+XML, a drawing and a links table without contacting KEGG or STRING.
+
+Additional tests exercised the existing helpers, rendered PDFs, checked
+failure and recovery paths, repeated resource installation and verified
+read-only sharing. Docker and Podman also ran checks as a non-root user
+with a read-only root filesystem. These tests did not assess production
+downloads, site deployments, external services or scientific validity.
+See the [3.24-r4 release notes](https://github.com/taffish/bioconductor-rnaseq/releases/tag/v3.24-r4)
+for version-specific changes and limitations.
 
 ## Troubleshooting
 

@@ -1,10 +1,8 @@
-taf-bioconductor-rnaseq 3.24-r3
-  Rscript runs by default. Use Docker, Podman or Apptainer on Linux.
-
+taf-bioconductor-rnaseq 3.24-r4
+  Rscript is the default. Use Docker, Podman or Apptainer on Linux.
 Usage:
-  taf-bioconductor-rnaseq Rscript analysis.R
+  taf-bioconductor-rnaseq Rscript --vanilla analysis.R
   taf-bioconductor-rnaseq rnaseq-runtime-info
-Common tasks:
   taf-bioconductor-rnaseq rnaseq-deseq2 --counts counts.tsv \
     --metadata samples.tsv --design '"~ condition"' \
     --contrast condition:treated:control --outdir deseq2
@@ -14,13 +12,11 @@ Common tasks:
     --metadata samples.tsv --group-column condition --outdir pca
   taf-bioconductor-rnaseq rnaseq-tximeta --samples quant_samples.tsv \
     --resource reference-v1 --gene-level --outdir annotated
-  taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --gtf parts.gtf \
+  taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --gtf parts.gtf \
     --samples pair-samples.tsv --contrast condition:B:A --paired --outdir deu
-  taf-bioconductor-rnaseq-v3.24-r3 rnaseq-dexseq --plot-from deu/dexseq.rds \
+  taf-bioconductor-rnaseq-v3.24-r4 rnaseq-dexseq --plot-from deu/dexseq.rds \
     --gene G2 --outdir plot
-  taf-bioconductor-rnaseq-v3.24-r3 Rscript corto.R
-
-Required inputs:
+Inputs:
   DESeq2/PCA: matrix columns are sample names. Metadata has a sample column.
   DEXSeq requires GTF exons with gene_id and transcript_id and a TSV with
   sample, condition and file columns (BAM paths relative to the TSV).
@@ -29,12 +25,17 @@ Required inputs:
   Use --strand forward for the read or mate 1 strand, reverse for its opposite.
   --paired counts each complete proper primary pair once. It skips orphans,
   ambiguous pairs, same-strand and cross-sequence pairs. Check run.manifest.json.
-  Call corto::corto on your numeric matrix. Bundled example data are omitted.
-  pathview and GENIE3 are absent. Check rights before sharing data or plots.
   tximport: sample/file table plus tx_id/gene_id mapping.
   tximeta: keep Salmon quant.sf with aux_info/meta_info.json. Select a prepared
   member matching the index digest. Missing or invalid resources fail.
-
+Native packages:
+  Use Rscript for corto (example data omitted), GENIE3, GOplot and EBSeq.
+  pathview can fetch missing XML/PNG or overwrite plots. Use authorized local
+  files in kegg.dir and a fresh working directory. Check the return value
+  and PNG. Too few nodes can skip output and still exit 0.
+  STRINGdb may contact STRING. Set a known version and prefill input_directory.
+  Check KEGG and example data rights. GENIE3 C code requests permission
+  before distribution. Consult the original notices before sharing.
 Resources:
   TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 taf-bioconductor-rnaseq rnaseq-resources \
     --db-root ./annotations --recipe reference.json --dry-run
@@ -52,8 +53,8 @@ Key outputs:
   PCA: pca_scores.tsv, pca_variance.tsv, top_variable_matrix.tsv, pca_plot.pdf.
   DEXSeq: parts.tsv (1-based, closed), counts.tsv, results.tsv with log2fold
   and BH padj, dexseq.rds and, with --gene, gene.pdf. Use only trusted RDS.
-  Plot-only needs no BAM. It writes just gene.pdf. If a combined plot fails,
-  check for saved statistics and retry --plot-from under a new path.
+  Plot-only needs no BAM. If a combined plot fails, check the saved statistics
+  and retry --plot-from under a new path for gene.pdf alone.
   tximeta: tximeta.rds, assay TSVs, ranges.tsv, resource.json, sessionInfo.txt.
 Output checks:
   Use a new --outdir. DESeq2, PCA and tximport can overwrite their own files
@@ -70,7 +71,6 @@ Output checks:
   Query versions with rnaseq-runtime-info. Sparse alevin counts can fail before
   counts.tsv. Use the R API via Rscript for sparse input, --type none and
   --counts-from-abundance dtuScaledTPM. The helper lacks needed controls.
-
 Rscript and quoting:
   A bare first name selects a command. Keep inner quotes for ordinary spaces.
     taf-bioconductor-rnaseq Rscript '"my analysis.R"'

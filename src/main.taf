@@ -38,5 +38,5 @@ taf_rnaseq_mount() {
         printf -- '--volume=%s:/rnaseq-resources:ro' "$taf_rna_root"
     fi
 }
-<taf-app:container:ghcr.io/taffish/bioconductor-rnaseq:3.24-r3$@[docker/podman: "$(taf_rnaseq_mount docker)"][apptainer: "$(taf_rnaseq_mount apptainer)"]>
+<taf-app:container:ghcr.io/taffish/bioconductor-rnaseq:3.24-r4$@[docker/podman: "$(taf_rnaseq_mount docker)"][apptainer: "$(taf_rnaseq_mount apptainer)"]>
 Rscript ::*ARGV*::
