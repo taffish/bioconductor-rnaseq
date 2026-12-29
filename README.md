@@ -1,45 +1,234 @@
-# taf-bioconductor-rnaseq
+# Bioconductor RNA-seq
 
-Run R scripts and command-line helpers for RNA-seq statistics in a
-TAFFISH-maintained [Bioconductor 3.24](https://www.bioconductor.org/news/bioc_3_24_release/)
-environment with R 4.6.2.
+Use Bioconductor to summarize RNA-seq expression matrices, compare samples and test for differential expression.
 
-- Tool: `taf-bioconductor-rnaseq`, version **3.24-r4**
-- Image: `ghcr.io/taffish/bioconductor-rnaseq:3.24-r4`
-- Platforms: `linux/amd64` and `linux/arm64`
-- License: Apache-2.0 for the packaging and helpers. Bundled components
-  retain their own licenses.
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-Version 3.24-r4 adds [five R packages](#five-additional-r-packages) and
-17 dependencies without changing the versions of the 265 R packages in
-3.24-r3. The existing commands and options are unchanged.
+**TAFFISH Tool** · `bioconductor-rnaseq` · `3.24-r4` · [Upstream](https://bioconductor.org/) · [TAFFISH Hub](https://taffish.github.io/en/apps/bioconductor-rnaseq/3.24-r4/)
 
-## Scope and container contents
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
-The default command is `Rscript`. The image includes DEXSeq, DESeq2, edgeR, limma,
-tximport, tximeta, apeglm, ashr, sva, RUVSeq, ggplot2, pheatmap, ComplexHeatmap,
-matrixStats, readr, data.table, jsonlite, rmarkdown, optparse, corto, pathview, GENIE3,
-STRINGdb, GOplot and EBSeq.
+## Installation
 
-| Task | Command |
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+
+Container platforms: `linux/amd64`, `linux/arm64`.
+
+```sh
+taf update
+taf install bioconductor-rnaseq 3.24-r4
+```
+
+## Data and Databases
+
+<details>
+<summary>Annotation resources and offline tximeta</summary>
+
+### Annotation resources and offline tximeta
+
+Count/metadata/quantification/tx2gene files are project inputs. GTF annotations
+and derived TxDb databases are independently fixed reusable members.
+The image includes org.Hs.eg.db 3.24.6 for pathview. It supplies no prepared
+tximeta reference member. Select the files matching your own inputs.
+
+Full tximeta is retained. Its ordinary R API may download annotations,
+AnnotationHub records, sequence information or FASTA; BiocFileCache needs
+writes. A raw upstream cache is not a portable read-only shared library.
+The offline entry uses public builders, makeLinkedTxome, tximeta and optionally
+summarizeToGene; no upstream algorithm is patched.
+
+#### Explicit reference recipe
+
+Prepare a JSON recipe for the exact GTF and Salmon index used for your data.
+Every field below is required; values are user-selected, not a default organism
+or reference. Repeat --recipe FILE to install only those explicit members.
+
+| Field | Meaning |
 | --- | --- |
-| List runtime and selected package versions | `rnaseq-runtime-info` |
-| [Analyze count matrices, import quantifications or run PCA](#analysis-helpers) | `rnaseq-deseq2`, `rnaseq-tximport`, `rnaseq-pca` |
-| [Test differential exon usage in two conditions](#dexseq-differential-exon-usage) using local GTF and BAM files | `rnaseq-dexseq` |
-| [Prepare annotations and import Salmon quantifications offline](#annotation-resources-and-offline-tximeta) | `rnaseq-resources`, `rnaseq-tximeta` |
+| id, version | Immutable safe member ID (e.g. reference-v1), reference version |
+| filename | Original .gtf or .gtf.gz filename |
+| url, sha256, size | Fixed HTTPS GTF URL, lowercase SHA256, exact bytes |
+| fasta_url | Indexed transcript FASTA provenance URL; not downloaded |
+| digest | Salmon aux_info/meta_info.json index_seq_hash (or index SeqHash) |
+| index_name | Name of that Salmon index |
+| source | GENCODE, LocalGENCODE or LocalEnsembl; preserve true provenance |
+| organism, release, genome | Metadata matching the annotation and index |
+| license, attribution | Data terms/source attribution, separate from software license |
+| prepare_bytes | Estimated peak preparation bytes, positive and at least size |
 
-Supply your own project inputs and matching reference files. The image does
-not include Salmon, Kallisto, RSEM, STAR, HISAT2 or the separate RNA-seq Flow.
-The launcher does not start a service or open a port. RStudio, limmaGUI,
-Shiny and web services are not supported entry points, even if the base
-image contains related files. Open the static PCA and MA plots in a PDF
-viewer outside the container. Custom R scripts may require additional
-packages, databases or network access.
+Use versioned URLs, not latest aliases. Compute SHA256 and size from a trusted,
+provider-verified GTF, e.g. shasum -a 256 reference.gtf.gz and
+wc -c < reference.gtf.gz. Do not invent values. Preparation uses upstream TxDb
+construction; LocalEnsembl retains upstream transcript-version handling.
+The plain Ensembl source's EnsDb builder can implicitly fetch additional
+chromosome data; the offline helper rejects that source instead of silently
+changing it. Explicitly choose upstream's recommended LocalEnsembl semantics
+for a local Ensembl GTF, or use the retained full R API if you need EnsDb.
+Checksums prove identity, not biological
+suitability; the import also checks every Salmon digest and upstream transcript
+matching.
 
-## Install and usage
+[GENCODE data access](https://www.gencodegenes.org/pages/data_access.html) and
+[Ensembl data terms](https://www.ensembl.org/info/about/legal/disclaimer.html)
+permit open access/use, subject to provider/third-party terms and attribution.
+Check the exact member's terms before site sharing or redistribution. A custom
+recipe does not grant additional rights.
 
-Run `taf update` to refresh your local TAFFISH Index. If the Index lists
-`3.24-r4` and its image is available, install that exact revision with
+#### Personal installation
+
+Run from the directory containing reference.json. The helper runs in the
+container; host Python 3 is needed only for automatic discovery validation.
+
+    rnaseq_parent="$HOME/.local/share/taffish/databases/bioconductor-rnaseq"
+    mkdir -p "$rnaseq_parent"
+    rnaseq_root="$rnaseq_parent/3.24"
+    TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 taf-bioconductor-rnaseq rnaseq-resources \
+      --db-root "\"$rnaseq_root\"" --recipe reference.json --dry-run
+
+    # Choose ONE backend; install as the invoking user, not container root.
+    TAFFISH_CONTAINER_BACKEND=docker TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_DOCKER_RUN_ARGS="--user $(id -u):$(id -g) --volume=\"$rnaseq_parent:/resource-setup\"" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+    TAFFISH_CONTAINER_BACKEND=podman TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_PODMAN_RUN_ARGS="--userns keep-id --user $(id -u):$(id -g) --volume=\"$rnaseq_parent:/resource-setup\"" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+    TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_APPTAINER_RUN_ARGS="--bind=\"$rnaseq_parent:/resource-setup\"" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+For an offline source, replace --allow-network with --archive-dir archives;
+that directory must contain the exact named GTF. Without either, only an
+already verified source cache can be reused. Setup requires a writable root
+parent. Docker/Podman operators should select their ordinary UID/GID for
+host-owned files, as in the site examples. Apptainer uses its invoking user.
+
+#### Site installation by an administrator
+
+An administrator creates a dedicated parent owned by the installing account.
+Ordinary users subsequently read members, not the private setup cache.
+
+    rnaseq_site=/usr/local/share/taffish/databases/bioconductor-rnaseq
+    sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" "$rnaseq_site"
+
+    # Choose ONE backend; reference.json is in the current working directory.
+    TAFFISH_CONTAINER_BACKEND=docker TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_DOCKER_RUN_ARGS="--user $(id -u):$(id -g) --volume=$rnaseq_site:/resource-setup" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+    TAFFISH_CONTAINER_BACKEND=podman TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_PODMAN_RUN_ARGS="--userns keep-id --user $(id -u):$(id -g) --volume=$rnaseq_site:/resource-setup" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+    TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
+    TAFFISH_APPTAINER_RUN_ARGS="--bind=$rnaseq_site:/resource-setup" \
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
+      --recipe reference.json --allow-network
+
+The same procedure supports `/opt/taffish/databases/bioconductor-rnaseq`.
+Member directories use mode 0755 and files use 0644. Setup caches belong to
+the installing user and use mode 0700. Setup does not recursively change
+permissions on existing parent directories. Avoid commas and colons in
+root paths.
+
+#### Discovery, verification and analysis
+
+Priority: explicit TAFFISH_RNASEQ_DB_PATH, then personal
+$HOME/.local/share/taffish/databases/bioconductor-rnaseq/3.24,
+/usr/local/share/taffish/databases/bioconductor-rnaseq/3.24, then
+/opt/taffish/databases/bioconductor-rnaseq/3.24. The first existing root must
+validate completely; a broken high-priority root does not fall through.
+Valid root symlinks resolve physically; dangling links fail.
+
+All backends expose that verified root read-only at /rnaseq-resources.
+Discovery never selects a member or changes upstream arguments.
+
+    taf-bioconductor-rnaseq rnaseq-resources --db-root /rnaseq-resources --verify
+    taf-bioconductor-rnaseq rnaseq-tximeta --samples quant_samples.tsv \
+      --resource reference-v1 --gene-level --outdir annotated
+
+Keep quant.sf with aux_info/meta_info.json. The helper checks every sample's
+index digest, copies the database to a unique private cache and uses
+useHub=FALSE, skipSeqinfo=TRUE. There is no network fallback. Remote chromosome
+lengths and FASTA retrieval are not performed; lengths may be unknown.
+Without --gene-level, results stay at upstream transcript level.
+
+Outputs: tximeta.rds, assay TSVs, ranges.tsv, samples.resolved.tsv, resource.json
+and sessionInfo.txt. The output path must be new. Private caches are removed
+after child exit and handled interruption; SIGKILL may leave a private temporary
+directory for manual inspection.
+
+Manual fallback: set TAFFISH_RNASEQ_DB_AUTO_MOUNT=0, bind a prepared root
+read-only and pass its container path to --db-root. Use Docker/Podman
+--volume=/host/root:/annotations:ro or Apptainer
+--bind=/host/root:/annotations:ro in the corresponding RUN_ARGS above.
+Container-side verification still checks the whole library.
+
+#### Recovery and storage
+
+Run rnaseq-resources --dry-run with the recipes and --db-root to inspect
+identity, licence, bytes and network policy without setup writes or downloads.
+Run --verify separately with --db-root. It takes precedence over --dry-run
+and recipe selection and checks only installed members. Compare the returned
+IDs with the requested list. Recipe validation precedes installation.
+Installation then proceeds one member at a time. A failure obtaining a later
+source leaves earlier successful installs in place. Correct the failed source
+and retry the missing members.
+
+An exclusive install.active claim serializes setup per root, with
+flock as a secondary check (some host shares do not enforce advisory locks).
+Concurrent setup fails clearly. Handled interruption releases only the current
+claim. After SIGKILL or a crash, first confirm no installer is active, then move
+the stale claim aside for inspection; --force never removes it automatically.
+Downloads use bounded retries/resumption followed by full size/SHA256 checks.
+Space preflight reserves source cache, staging, prepare_bytes and 64 MiB;
+the estimate is not a disk quota.
+
+Existing members are never replaced. Valid repeats are no-ops; corrupt members
+or siblings fail even when unselected. Inspect the private download cache
+before retrying. Without --force an interrupted HTTPS download can resume if
+the server supports it. For a missing member, rnaseq-resources --force can
+discard a short, resumable `.partial` file, a corrupt download or an invalid
+completed partial. This can happen before checking free space or obtaining
+a replacement, even when network access is disabled. Back up needed cache
+files first. Retry without --force to preserve the chance to resume, or
+supply a verified local source with --archive-dir. The flag leaves installed
+members and old staging directories in place.
+
+Publication uses no-replace promotion or READY-last exclusive creation.
+Readers verify the complete inventory, preparation identity and source checksum.
+Cleanup is descriptor-relative and restricted to the new transaction.
+Unexpected replacements and previous staging are retained with diagnostics.
+Restore damaged libraries from verified backups or use a new root/member ID.
+
+</details>
+
+## Quick Start
+
+Use a transformed expression matrix (`vst_matrix.tsv`) with samples in columns and a matching `samples.tsv` with `sample` and `condition` columns. Run where you can create a new `pca/` directory.
+
+```sh
+taf-bioconductor-rnaseq-v3.24-r4 rnaseq-pca --matrix vst_matrix.tsv \
+  --metadata samples.tsv --group-column condition --outdir pca
+```
+
+Open `pca/pca_plot.pdf` to compare samples by condition and read `pca/pca_variance.tsv` for the variance explained by each component.
+
+## Usage
+
+Use `rnaseq-pca` for an expression matrix, `rnaseq-deseq2` for a count matrix and contrast, or `Rscript` for your own analysis.
+
+<details>
+<summary>Install and usage</summary>
+
+Run `taf update` to refresh your local TAFFISH Index. Install the
+indexed `3.24-r4` revision with
 `taf install bioconductor-rnaseq 3.24-r4`.
 
 Use `taf-bioconductor-rnaseq-v3.24-r4` to select it explicitly. Examples
@@ -72,7 +261,7 @@ spaces together in the generated shell.
       --metadata samples.tsv --design '"~ condition"' \
       --contrast condition:treated:control --outdir '"DE results"'
 
-### Choosing the Rscript input
+#### Choosing the Rscript input
 
 Name Rscript before a script path. A bare first name selects an executable,
 even after the wrapper's -- separator. Missing inner quotes can split a
@@ -132,7 +321,7 @@ A named --file= conflicts with -e, while --file=- allowed -e to run in this
 build. Prefer a single positional script. Avoid passing unused input to the
 process.
 
-### Analysis helpers
+#### Analysis helpers
 
     taf-bioconductor-rnaseq rnaseq-deseq2 --counts counts.tsv \
       --metadata samples.tsv --design '"~ condition"' \
@@ -176,7 +365,7 @@ Output names:
   may leave partial results. Use a new directory and keep inputs separate
   from output files.
 
-### rnaseq-tximport options and output checks
+#### rnaseq-tximport options and output checks
 
 Use complete option names. The installed parser accepts unique fragments.
 A trailing --version matches --ignore-tx-version. With valid inputs this can
@@ -195,7 +384,7 @@ failed in the helper before counts.tsv, leaving an empty directory.
 expose those controls. For these cases use the tximport R API via Rscript
 and check the returned object's class and available components before export.
 
-### DEXSeq differential exon usage
+#### DEXSeq differential exon usage
 
 The helper follows the [DEXSeq 1.60.0 R workflow](https://bioconductor.org/packages/3.24/bioc/html/DEXSeq.html).
 Use the versioned launcher to check the package or run the helper.
@@ -301,7 +490,7 @@ design and inputs yourself. Other designs and counting modes require a
 custom R script. This entry does not invoke the optional Python scripts
 or require HTSeq.
 
-### Native corto 1.4.1
+#### Native corto 1.4.1
 
 Run `taf-bioconductor-rnaseq-v3.24-r4 Rscript corto.R` in a new working
 directory. This example uses arbitrary numeric rows. Save it as corto.R.
@@ -323,7 +512,7 @@ datasets from plotrix are omitted. Help examples that load them require
 separate, authorized inputs. The runtime keeps the original R functions,
 help pages and citations.
 
-### Five additional R packages
+#### Five additional R packages
 
 Use these packages directly from a trusted R script in a new working
 directory. They share the existing R library and do not add a command,
@@ -348,7 +537,7 @@ For a small numeric check, save these lines as numbers.R and run
 This prints 0.5, 1 and 2 without writing a file. Use scripts for expressions
 containing dollar signs or shell metacharacters. See the quoting notes above.
 
-#### Local files and network access
+##### Local files and network access
 
 For pathview, load `library(pathview)` and use the same species code and
 five-digit identifier for the input pair, for example ko99999.xml and
@@ -384,7 +573,7 @@ TAFFISH run arguments. To require isolation, include `--network none` for
 Docker or Podman, or `--net --network none` for Apptainer where supported.
 The helper annotation mount below does not manage these package caches.
 
-#### Rights and citations
+##### Rights and citations
 
 The image retains the **22 unmodified source archives added in 3.24-r4**:
 the five packages above and their 17 new dependencies, including the
@@ -440,190 +629,70 @@ for new downloads, external services and sharing results.
   `inst/AUTHORS`. `SOURCES.txt` includes the MIT notice for reshape2
   (copyright 2008–2016, Hadley Wickham).
 
-## Annotation resources and offline tximeta
+</details>
 
-Count/metadata/quantification/tx2gene files are project inputs. GTF annotations
-and derived TxDb databases are independently fixed reusable members.
-The image includes org.Hs.eg.db 3.24.6 for pathview. It supplies no prepared
-tximeta reference member. Select the files matching your own inputs.
+### TAFFISH help
 
-Full tximeta is retained. Its ordinary R API may download annotations,
-AnnotationHub records, sequence information or FASTA; BiocFileCache needs
-writes. A raw upstream cache is not a portable read-only shared library.
-The offline entry uses public builders, makeLinkedTxome, tximeta and optionally
-summarizeToGene; no upstream algorithm is patched.
+```sh
+taf-bioconductor-rnaseq-v3.24-r4 --help
+```
 
-### Explicit reference recipe
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/bioconductor-rnaseq/3.24-r4/) for the original help and, where available, structured guides, parameters and command previews.
 
-Prepare a JSON recipe for the exact GTF and Salmon index used for your data.
-Every field below is required; values are user-selected, not a default organism
-or reference. Repeat --recipe FILE to install only those explicit members.
+## Inputs and Outputs
 
-| Field | Meaning |
+For PCA, match the sample names in the matrix columns to the metadata. The output directory contains scores, explained variance and a matrix of the most variable features as TSV files, plus a PDF plot. Reusing a nonempty directory requires explicit permission to overwrite files.
+
+## Technical Details
+
+Release: [v3.24-r4](https://github.com/taffish/bioconductor-rnaseq/tree/v3.24-r4) · [Package manifest](https://github.com/taffish/bioconductor-rnaseq/blob/3d0456c7eb8df7d6f369e7b1423306e2810ae5c0/taffish.toml) · Image: `ghcr.io/taffish/bioconductor-rnaseq:3.24-r4`
+
+<details>
+<summary>Package overview</summary>
+
+Run R scripts and command-line helpers for RNA-seq statistics in a
+TAFFISH-maintained [Bioconductor 3.24](https://www.bioconductor.org/news/bioc_3_24_release/)
+environment with R 4.6.2.
+
+- Tool: `taf-bioconductor-rnaseq`, version **3.24-r4**
+- Image: `ghcr.io/taffish/bioconductor-rnaseq:3.24-r4`
+- Platforms: `linux/amd64` and `linux/arm64`
+- License: Apache-2.0 for the packaging and helpers. Bundled components
+  retain their own licenses.
+
+Version 3.24-r4 adds [five R packages](#five-additional-r-packages) and
+17 dependencies without changing the versions of the 265 R packages in
+3.24-r3. The existing commands and options are unchanged.
+
+</details>
+
+<details>
+<summary>Scope and container contents</summary>
+
+The default command is `Rscript`. The image includes DEXSeq, DESeq2, edgeR, limma,
+tximport, tximeta, apeglm, ashr, sva, RUVSeq, ggplot2, pheatmap, ComplexHeatmap,
+matrixStats, readr, data.table, jsonlite, rmarkdown, optparse, corto, pathview, GENIE3,
+STRINGdb, GOplot and EBSeq.
+
+| Task | Command |
 | --- | --- |
-| id, version | Immutable safe member ID (e.g. reference-v1), reference version |
-| filename | Original .gtf or .gtf.gz filename |
-| url, sha256, size | Fixed HTTPS GTF URL, lowercase SHA256, exact bytes |
-| fasta_url | Indexed transcript FASTA provenance URL; not downloaded |
-| digest | Salmon aux_info/meta_info.json index_seq_hash (or index SeqHash) |
-| index_name | Name of that Salmon index |
-| source | GENCODE, LocalGENCODE or LocalEnsembl; preserve true provenance |
-| organism, release, genome | Metadata matching the annotation and index |
-| license, attribution | Data terms/source attribution, separate from software license |
-| prepare_bytes | Estimated peak preparation bytes, positive and at least size |
+| List runtime and selected package versions | `rnaseq-runtime-info` |
+| [Analyze count matrices, import quantifications or run PCA](#analysis-helpers) | `rnaseq-deseq2`, `rnaseq-tximport`, `rnaseq-pca` |
+| [Test differential exon usage in two conditions](#dexseq-differential-exon-usage) using local GTF and BAM files | `rnaseq-dexseq` |
+| [Prepare annotations and import Salmon quantifications offline](#annotation-resources-and-offline-tximeta) | `rnaseq-resources`, `rnaseq-tximeta` |
 
-Use versioned URLs, not latest aliases. Compute SHA256 and size from a trusted,
-provider-verified GTF, e.g. shasum -a 256 reference.gtf.gz and
-wc -c < reference.gtf.gz. Do not invent values. Preparation uses upstream TxDb
-construction; LocalEnsembl retains upstream transcript-version handling.
-The plain Ensembl source's EnsDb builder can implicitly fetch additional
-chromosome data; the offline helper rejects that source instead of silently
-changing it. Explicitly choose upstream's recommended LocalEnsembl semantics
-for a local Ensembl GTF, or use the retained full R API if you need EnsDb.
-Checksums prove identity, not biological
-suitability; the import also checks every Salmon digest and upstream transcript
-matching.
+Supply your own project inputs and matching reference files. The image does
+not include Salmon, Kallisto, RSEM, STAR, HISAT2 or the separate RNA-seq Flow.
+The launcher does not start a service or open a port. RStudio, limmaGUI,
+Shiny and web services are not supported entry points, even if the base
+image contains related files. Open the static PCA and MA plots in a PDF
+viewer outside the container. Custom R scripts may require additional
+packages, databases or network access.
 
-[GENCODE data access](https://www.gencodegenes.org/pages/data_access.html) and
-[Ensembl data terms](https://www.ensembl.org/info/about/legal/disclaimer.html)
-permit open access/use, subject to provider/third-party terms and attribution.
-Check the exact member's terms before site sharing or redistribution. A custom
-recipe does not grant additional rights.
+</details>
 
-### Personal installation
-
-Run from the directory containing reference.json. The helper runs in the
-container; host Python 3 is needed only for automatic discovery validation.
-
-    rnaseq_parent="$HOME/.local/share/taffish/databases/bioconductor-rnaseq"
-    mkdir -p "$rnaseq_parent"
-    rnaseq_root="$rnaseq_parent/3.24"
-    TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 taf-bioconductor-rnaseq rnaseq-resources \
-      --db-root "\"$rnaseq_root\"" --recipe reference.json --dry-run
-
-    # Choose ONE backend; install as the invoking user, not container root.
-    TAFFISH_CONTAINER_BACKEND=docker TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_DOCKER_RUN_ARGS="--user $(id -u):$(id -g) --volume=\"$rnaseq_parent:/resource-setup\"" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-    TAFFISH_CONTAINER_BACKEND=podman TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_PODMAN_RUN_ARGS="--userns keep-id --user $(id -u):$(id -g) --volume=\"$rnaseq_parent:/resource-setup\"" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-    TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_APPTAINER_RUN_ARGS="--bind=\"$rnaseq_parent:/resource-setup\"" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-For an offline source, replace --allow-network with --archive-dir archives;
-that directory must contain the exact named GTF. Without either, only an
-already verified source cache can be reused. Setup requires a writable root
-parent. Docker/Podman operators should select their ordinary UID/GID for
-host-owned files, as in the site examples. Apptainer uses its invoking user.
-
-### Site installation by an administrator
-
-An administrator creates a dedicated parent owned by the installing account.
-Ordinary users subsequently read members, not the private setup cache.
-
-    rnaseq_site=/usr/local/share/taffish/databases/bioconductor-rnaseq
-    sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" "$rnaseq_site"
-
-    # Choose ONE backend; reference.json is in the current working directory.
-    TAFFISH_CONTAINER_BACKEND=docker TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_DOCKER_RUN_ARGS="--user $(id -u):$(id -g) --volume=$rnaseq_site:/resource-setup" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-    TAFFISH_CONTAINER_BACKEND=podman TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_PODMAN_RUN_ARGS="--userns keep-id --user $(id -u):$(id -g) --volume=$rnaseq_site:/resource-setup" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-    TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_RNASEQ_DB_AUTO_MOUNT=0 \
-    TAFFISH_APPTAINER_RUN_ARGS="--bind=$rnaseq_site:/resource-setup" \
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /resource-setup/3.24 \
-      --recipe reference.json --allow-network
-
-The same procedure supports `/opt/taffish/databases/bioconductor-rnaseq`.
-Member directories use mode 0755 and files use 0644. Setup caches belong to
-the installing user and use mode 0700. Setup does not recursively change
-permissions on existing parent directories. Avoid commas and colons in
-root paths.
-
-### Discovery, verification and analysis
-
-Priority: explicit TAFFISH_RNASEQ_DB_PATH, then personal
-$HOME/.local/share/taffish/databases/bioconductor-rnaseq/3.24,
-/usr/local/share/taffish/databases/bioconductor-rnaseq/3.24, then
-/opt/taffish/databases/bioconductor-rnaseq/3.24. The first existing root must
-validate completely; a broken high-priority root does not fall through.
-Valid root symlinks resolve physically; dangling links fail.
-
-All backends expose that verified root read-only at /rnaseq-resources.
-Discovery never selects a member or changes upstream arguments.
-
-    taf-bioconductor-rnaseq rnaseq-resources --db-root /rnaseq-resources --verify
-    taf-bioconductor-rnaseq rnaseq-tximeta --samples quant_samples.tsv \
-      --resource reference-v1 --gene-level --outdir annotated
-
-Keep quant.sf with aux_info/meta_info.json. The helper checks every sample's
-index digest, copies the database to a unique private cache and uses
-useHub=FALSE, skipSeqinfo=TRUE. There is no network fallback. Remote chromosome
-lengths and FASTA retrieval are not performed; lengths may be unknown.
-Without --gene-level, results stay at upstream transcript level.
-
-Outputs: tximeta.rds, assay TSVs, ranges.tsv, samples.resolved.tsv, resource.json
-and sessionInfo.txt. The output path must be new. Private caches are removed
-after child exit and handled interruption; SIGKILL may leave a private temporary
-directory for manual inspection.
-
-Manual fallback: set TAFFISH_RNASEQ_DB_AUTO_MOUNT=0, bind a prepared root
-read-only and pass its container path to --db-root. Use Docker/Podman
---volume=/host/root:/annotations:ro or Apptainer
---bind=/host/root:/annotations:ro in the corresponding RUN_ARGS above.
-Container-side verification still checks the whole library.
-
-### Recovery and storage
-
-Run rnaseq-resources --dry-run with the recipes and --db-root to inspect
-identity, licence, bytes and network policy without setup writes or downloads.
-Run --verify separately with --db-root. It takes precedence over --dry-run
-and recipe selection and checks only installed members. Compare the returned
-IDs with the requested list. Recipe validation precedes installation.
-Installation then proceeds one member at a time. A failure obtaining a later
-source leaves earlier successful installs in place. Correct the failed source
-and retry the missing members.
-
-An exclusive install.active claim serializes setup per root, with
-flock as a secondary check (some host shares do not enforce advisory locks).
-Concurrent setup fails clearly. Handled interruption releases only the current
-claim. After SIGKILL or a crash, first confirm no installer is active, then move
-the stale claim aside for inspection; --force never removes it automatically.
-Downloads use bounded retries/resumption followed by full size/SHA256 checks.
-Space preflight reserves source cache, staging, prepare_bytes and 64 MiB;
-the estimate is not a disk quota.
-
-Existing members are never replaced. Valid repeats are no-ops; corrupt members
-or siblings fail even when unselected. Inspect the private download cache
-before retrying. Without --force an interrupted HTTPS download can resume if
-the server supports it. For a missing member, rnaseq-resources --force can
-discard a short, resumable `.partial` file, a corrupt download or an invalid
-completed partial. This can happen before checking free space or obtaining
-a replacement, even when network access is disabled. Back up needed cache
-files first. Retry without --force to preserve the chance to resume, or
-supply a verified local source with --archive-dir. The flag leaves installed
-members and old staging directories in place.
-
-Publication uses no-replace promotion or READY-last exclusive creation.
-Readers verify the complete inventory, preparation identity and source checksum.
-Cleanup is descriptor-relative and restricted to the new transaction.
-Unexpected replacements and previous staging are retained with diagnostics.
-Restore damaged libraries from verified backups or use a new root/member ID.
-
-## Build and validation boundaries
+<details>
+<summary>Build and validation boundaries</summary>
 
 The [Dockerfile](docker/Dockerfile) pins the
 [3.24-r3 base](https://github.com/taffish/bioconductor-rnaseq/tree/v3.24-r3)
@@ -642,7 +711,7 @@ version strings, use `installed-packages.tsv`. Like R's `packageVersion()`,
 Capture its TSV output separately from stderr, which can contain citation
 messages and import warnings.
 
-### Local validation
+#### Local validation
 
 Both builds retained all 265 existing R package versions and added 22,
 bringing the inventory to 287. The build checks verified runtime versions,
@@ -673,6 +742,8 @@ downloads, site deployments, external services or scientific validity.
 See the [3.24-r4 release notes](https://github.com/taffish/bioconductor-rnaseq/releases/tag/v3.24-r4)
 for version-specific changes and limitations.
 
+</details>
+
 ## Troubleshooting
 
 - Missing annotations: explicitly prepare the selected member; offline import
@@ -686,7 +757,11 @@ for version-specific changes and limitations.
 - Advanced custom R: manage extra FASTA/AnnotationHub/network/cache requirements
   explicitly. Offline-helper limits do not remove the full upstream library.
 
-## License and citation
+## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: Multiple open-source licenses across Bioconductor, CRAN, R, and system packages.
 
 TAFFISH packaging/helpers: Apache-2.0 (LICENSE). R, Bioconductor, CRAN and system
 components retain their terms. installed-packages.tsv lists the R package
@@ -714,3 +789,7 @@ and omissions. The matching installable source archives are under
 [GPL-3](https://cran.r-project.org/web/licenses/GPL-3) are in
 /usr/local/lib/R/share/licenses. Retain the terms, attribution, sources
 and build instructions when redistributing. Use citation("corto") in R.
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
