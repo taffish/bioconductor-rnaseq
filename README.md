@@ -2,9 +2,14 @@
 
 Use Bioconductor to summarize RNA-seq expression matrices, compare samples and test for differential expression.
 
-> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+[TAFFISH](https://taffish.com) assembles and maintains the bioconductor-rnaseq environment. [Bioconductor](https://bioconductor.org/) and the bundled packages are developed by their respective authors.
 
-**TAFFISH Tool** · `bioconductor-rnaseq` · `3.24-r4` · [Upstream](https://bioconductor.org/) · [TAFFISH Hub](https://taffish.github.io/en/apps/bioconductor-rnaseq/3.24-r4/)
+> If you find TAFFISH useful in your research, please [cite our paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `bioconductor-rnaseq` · `3.24-r4`
+
+📖 **Usage guide** — Explore commands and parameters on [TAFFISH Hub](https://taffish.github.io/en/apps/bioconductor-rnaseq/3.24-r4/).\
+📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/bioconductor-rnaseq) and [GHCR](https://github.com/taffish/bioconductor-rnaseq/pkgs/container/bioconductor-rnaseq).
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
